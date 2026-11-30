@@ -290,7 +290,7 @@ function usuarioDaSessao(req) {
   return m ? sessoes.get(m[1]) : undefined;
 }
 
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 function servirArquivo(req, res) {
   const url = new URL(req.url, 'http://localhost');
