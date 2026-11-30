@@ -1,5 +1,4 @@
-// Cliente do protótipo MatchPoint (versão Supabase): uma SPA simples, com rotas por hash (#/prof, #/aluno/ranking...).
-// Fala direto com o Supabase. As regras de negócio ficam nas funções do banco (supabase/schema.sql).
+// Cliente do protótipo MatchPoint: uma SPA simples, com rotas por hash (#/prof, #/aluno/ranking...).
 // A sessão fica no sessionStorage da aba, então dá para abrir o professor numa aba e o aluno em outra.
 'use strict';
 
@@ -19,20 +18,34 @@ function mostrarPainel(fechado) {
 }
 if (!QUADRO && painelFechado()) mostrarPainel(true);
 
-// URL e chave publicável do projeto: podem ficar no navegador, quem protege os dados é o RLS.
-const SUPABASE_URL = 'https://nytsdrjlrzyduraicqey.supabase.co';
-const SUPABASE_CHAVE = 'sb_publishable_5YLKhTVfZTefwNqPEf6RVA_0nIu9UL4';
+// Modo escuro: escolha de quem usa, guardada neste navegador e igual em todas as janelas.
+function temaEscuro() { return document.documentElement.dataset.tema === 'escuro'; }
+function aplicarTema(escuro) {
+  document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
+  document.querySelector('meta[name="theme-color"]').content = escuro ? '#003B73' : '#1F6F43';
+  document.querySelectorAll('[data-acao="tema"]').forEach((b) => { b.classList.toggle('on', escuro); b.setAttribute('aria-checked', String(escuro)); });
+}
+function lerTema() { try { return localStorage.getItem('mp-tema') === 'escuro'; } catch { return false; } }
+function trocarTema() {
+  const escuro = !temaEscuro();
+  aplicarTema(escuro);
+  try { localStorage.setItem('mp-tema', escuro ? 'escuro' : 'claro'); } catch { /* sem storage: vale só até recarregar */ }
+}
+aplicarTema(lerTema());
+window.addEventListener('storage', (ev) => { if (ev.key === 'mp-tema') aplicarTema(lerTema()); });
+if (QUADRO) document.body.classList.add('quadro');
 
 const HORA = 3600 * 1000;
 const FUNDAMENTOS = [['saque', 'Saque'], ['forehand', 'Forehand'], ['backhand', 'Backhand'], ['voleio', 'Voleio'], ['movimentacao', 'Movimentação']];
-// Ícones do protótipo do Gabriel (traço de 1.8, estilo Material).
+// Ícones de traço do protótipo do Gabriel, com os da barra inferior desenhados pelo Túlio no brandbook.
 const ICONES = {
-  inicio: '<path d="m3 11 9-7 9 7"/><path d="M5.5 10v10h13V10M10 20v-6h4v6"/>',
+  inicio: '<path d="M2 13 12 3l10 10M4.500 11v10h5v-5a2.500 2.500 0 0 1 5 0v5h5V11"/>',
   alunos: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19c.5-4 2.5-6 5.5-6s5 2 5.5 6m.5-5c2.8.2 4.5 1.8 5 4.5"/>',
-  agenda: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M8 3v4m8-4v4M3.5 10h17"/>',
+  agenda: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 11h18"/>',
+  perfil: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="9.500" r="3.200"/><path d="M5.800 19.500c1.500-5 10.900-5 12.400 0"/>',
   bola: '<circle cx="12" cy="12" r="9"/><path d="M5.5 6.2c3 1 4.4 3.3 4.4 5.8s-1.4 4.8-4.4 5.8M18.5 6.2c-3 1-4.4 3.3-4.4 5.8s1.4 4.8 4.4 5.8"/>',
-  desempenho: '<path d="M5 19V9m7 10V5m7 14v-7"/>',
-  ranking: '<path d="M8 20v-8h8v8M4 20v-5h4v5m8 0V8h4v12"/><path d="m12 3 .8 1.7 1.9.2-1.4 1.3.4 1.8-1.7-.9-1.7.9.4-1.8-1.4-1.3 1.9-.2Z"/>',
+  desempenho: '<path d="M4 21V12m8 9V2m8 19V9"/>',
+  ranking: '<path d="M7 3h10v7a5 5 0 0 1-10 0ZM7 5H3.500c0 4 1.500 5.500 4 5.500M17 5h3.500c0 4-1.500 5.500-4 5.500M12 15v4M8 21c0-1.500 1-2 4-2s4 .5 4 2Z"/>',
   seta: '<path d="M5 12h13m-5-5 5 5-5 5"/>',
   voltar: '<path d="m15 18-6-6 6-6"/>',
   chevron: '<path d="m9 18 6-6-6-6"/>',
@@ -45,7 +58,9 @@ const ICONES = {
   coroa: '<path d="m4 8 4 4 4-7 4 7 4-4-2 10H6Z"/>'
 };
 
+const CHAVE_SESSAO = QUADRO ? 'sid-' + QUADRO : 'sid';
 const ui = {
+  sid: lerSessao(),
   estado: null,
   turmaSel: null,
   cancelando: false,
@@ -53,8 +68,8 @@ const ui = {
   ultimoJson: ''
 };
 
-function armazenamento() { try { sessionStorage.setItem('_t', '1'); sessionStorage.removeItem('_t'); return sessionStorage; } catch { return undefined; } }
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_CHAVE, { auth: { storage: armazenamento(), persistSession: true, autoRefreshToken: true, ...(QUADRO ? { storageKey: 'mp-' + QUADRO } : {}) } });
+function lerSessao() { try { return sessionStorage.getItem(CHAVE_SESSAO); } catch { return null; } }
+function gravarSessao(v) { try { v ? sessionStorage.setItem(CHAVE_SESSAO, v) : sessionStorage.removeItem(CHAVE_SESSAO); } catch { /* sem storage: só vale até recarregar */ } }
 
 // ---------- utilidades ----------
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -87,6 +102,16 @@ function turmaAtual() {
   return ts.find((t) => t.id === ui.turmaSel) || ts[0];
 }
 function svg(nomeIcone, tam = 20) { return '<svg class="ic" width="' + tam + '" height="' + tam + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONES[nomeIcone] + '</svg>'; }
+// Símbolo do brandbook: bola amarela com costura branca, para fundo escuro.
+let idsBola = 0;
+function logoBola(tam) {
+  const id = 'bola' + (++idsBola);
+  return '<svg class="logo-bola" width="' + tam + '" height="' + tam + '" viewBox="0 0 48 48" aria-hidden="true"><clipPath id="' + id + '"><circle cx="24" cy="24" r="24"/></clipPath><g clip-path="url(#' + id + ')"><circle cx="24" cy="24" r="24" fill="#D7F05A"/><path d="M4.500 7.500C18.500 15.500 18.500 32.500 4.500 40.500M43.500 7.500C29.500 15.500 29.500 32.500 43.500 40.500" fill="none" stroke="#fff" stroke-width="3.200"/></g></svg>';
+}
+// Uma bolinha por vaga da aula: cheia é vaga ocupada, clara é vaga livre.
+function bolinhas(ocupadas, vagas) {
+  return '<span class="vagas" role="img" aria-label="' + ocupadas + ' de ' + vagas + ' vagas ocupadas">' + Array.from({ length: vagas }, (_, i) => '<i' + (i < ocupadas ? ' class="cheia"' : '') + '></i>').join('') + '</span>';
+}
 const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 // "Hoje", "Amanhã" ou "Sex 24/10"
 function diaCurto(iso) {
@@ -114,88 +139,25 @@ function setsGanhos(p) {
   return [a, b];
 }
 
-// ---------- Supabase ----------
-const json = (estado) => JSON.stringify({ ...estado, agora: '' });
-
-function checar(r) {
-  if (r.error) throw new Error(r.error.message || 'Erro inesperado.');
-  return r.data;
+// ---------- API ----------
+async function api(caminho, corpo) {
+  const res = await fetch('/api/' + caminho, {
+    method: corpo === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json', ...(ui.sid ? { 'X-Sessao': ui.sid } : {}) },
+    body: corpo === undefined ? undefined : JSON.stringify(corpo)
+  });
+  const dados = await res.json().catch(() => ({}));
+  if (res.status === 401 && caminho !== 'login') { sair(false); throw new Error(dados.erro || 'Sessão expirada.'); }
+  if (!res.ok) throw new Error(dados.erro || 'Erro inesperado.');
+  return dados;
 }
 
-// Busca tudo o que o usuário pode ver (o RLS filtra) e monta o mesmo formato de estado do protótipo local.
-async function carregarEstado() {
-  const { data: { session } } = await sb.auth.getSession();
-  if (!session) return null;
-  await sb.rpc('aplicar_prazos');  // RN05: confirma placares sem resposta há 24h
-  const uid = session.user.id;
-  const [perfil, turmas, membros, alunos, convites, ranking, aulas, presencas, partidas, desafios] = (await Promise.all([
-    sb.from('perfis').select('*').eq('id', uid).maybeSingle(),
-    sb.from('turmas').select('id, nome').order('criada_em'),
-    sb.from('turma_alunos').select('turma_id, aluno_id'),
-    sb.from('alunos').select('*'),
-    sb.from('convites').select('*'),
-    sb.from('v_ranking').select('*'),
-    sb.from('aulas').select('*').order('inicio'),
-    sb.from('presencas').select('*'),
-    sb.from('partidas').select('*').order('criado_em', { ascending: false }),
-    sb.from('desafios').select('*')
-  ])).map(checar);
-  if (!perfil) throw new Error('Usuário sem perfil. Rode o schema.sql no Supabase.');
-
-  const ficha = (a) => ({ id: a.id, nome: a.nome, nivel: a.nivel, fundamentos: a.fundamentos, comentario: a.comentario, avaliadoEm: a.avaliado_em });
-  const eu = alunos.find((a) => a.usuario_id === uid);
-  const professor = perfil.papel === 'professor';
-  const estado = {
-    agora: new Date().toISOString(),
-    usuario: { id: professor ? uid : eu && eu.id, nome: perfil.nome, papel: perfil.papel },
-    nomes: Object.fromEntries(alunos.map((a) => [a.id, a.nome])),
-    turmas: turmas.map((t) => {
-      const linhas = ranking.filter((r) => r.turma_id === t.id)
-        .map((r) => ({ id: r.aluno_id, nome: r.nome, pontos: r.pontos, v: r.vitorias, d: r.derrotas }))
-        .sort((x, y) => y.pontos - x.pontos || y.v - x.v);
-      const c = convites.find((x) => x.turma_id === t.id);
-      return {
-        id: t.id, nome: t.nome,
-        membros: linhas.map((l) => l.id).filter((id) => membros.some((m) => m.turma_id === t.id && m.aluno_id === id)),
-        codigo: professor ? (c ? { valor: c.codigo, expira: c.expira_em, ativo: c.ativo } : { valor: '—', expira: 0, ativo: false }) : undefined,
-        ranking: linhas
-      };
-    }),
-    aulas: aulas.map((a) => ({
-      id: a.id, turmaId: a.turma_id, inicio: a.inicio, quadra: a.quadra, tema: a.tema, vagas: a.vagas, comentario: a.comentario,
-      presencas: Object.fromEntries(presencas.filter((p) => p.aula_id === a.id).map((p) => [p.aluno_id, { status: p.status, motivo: p.motivo }]))
-    })),
-    partidas: partidas.map((p) => ({
-      id: p.id, turmaId: p.turma_id, a: p.jogador_a, b: p.jogador_b, sets: p.sets, status: p.status, registradoPor: p.registrado_por,
-      criadoEm: p.criado_em, motivo: p.motivo, seed: p.historico, validadoPeloProfessor: p.validado_pelo_professor,
-      confirmadoAutomaticamente: p.confirmado_automaticamente
-    })),
-    desafios: desafios.map((d) => ({ id: d.id, turmaId: d.turma_id, de: d.de, para: d.para, criadoEm: d.criado_em }))
-  };
-  if (professor) estado.alunos = Object.fromEntries(alunos.map((a) => [a.id, ficha(a)]));
-  else estado.eu = eu ? ficha(eu) : null;
-  return estado;
-}
-
-// Recarrega e só redesenha se algo mudou e ninguém está digitando.
-async function atualizar(forcar) {
-  const e = await carregarEstado();
-  if (!e) { if (ui.estado) sair(false); return; }
-  const j = json(e);
-  if (!forcar && j === ui.ultimoJson) return;
-  ui.ultimoJson = j;
-  ui.estado = e;
-  const foco = document.activeElement;
-  if (!forcar && foco && ['INPUT', 'TEXTAREA', 'SELECT'].includes(foco.tagName)) return;
-  render();
-}
-
-// Cada ação chama uma função do banco, que confere o perfil e as regras e devolve a mensagem.
-async function acao(funcao, parametros) {
+async function acao(tipo, dados) {
   try {
-    const mensagem = checar(await sb.rpc(funcao, parametros));
-    await atualizar(true);
-    aviso(mensagem);
+    const r = await api('acao', { tipo, ...dados });
+    ui.estado = r.estado;
+    ui.ultimoJson = JSON.stringify({ ...r.estado, agora: "" });
+    aviso(r.mensagem);
     return true;
   } catch (e) {
     aviso(e.message, true);
@@ -217,65 +179,60 @@ function aviso(msg, erro) {
 
 async function entrar(email, senha) {
   try {
-    const { error } = await sb.auth.signInWithPassword({ email, password: senha });
-    if (error) throw new Error(error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : error.message);
-    await atualizar(true);
-    location.hash = ui.estado.usuario.papel === 'professor' ? '#/prof' : '#/aluno';
-    ouvirMudancas().catch(() => {});
+    const r = await api('login', { email, senha });
+    ui.sid = r.sid;
+    gravarSessao(r.sid);
+    ui.estado = r.estado;
+    ui.ultimoJson = JSON.stringify({ ...r.estado, agora: "" });
+    location.hash = r.estado.usuario.papel === 'professor' ? '#/prof' : '#/aluno';
+    render();
   } catch (e) { aviso(e.message, true); }
 }
 
 function sair(chamarApi = true) {
-  // scope 'local': sai só desta aba, sem derrubar o mesmo usuário em outros aparelhos.
-  if (chamarApi) sb.auth.signOut({ scope: 'local' }).catch(() => {});
-  canalAtual = null;
-  clearTimeout(timerReconexao);
-  sb.removeAllChannels();
-  ui.estado = null; ui.turmaSel = null; ui.ultimoJson = '';
+  if (chamarApi && ui.sid) api('logout', {}).catch(() => {});
+  ui.sid = null; ui.estado = null; ui.turmaSel = null;
+  gravarSessao(null);
   location.hash = '#/login';
   render();
 }
 
-// Tempo real: o Supabase avisa quando uma tabela muda e a tela recarrega (agrupando avisos próximos).
-let timerRecarga, timerReconexao, canalAtual = null;
-async function ouvirMudancas() {
-  clearTimeout(timerReconexao);
-  canalAtual = null;
-  await sb.removeAllChannels();
-  // O canal precisa do token do usuário logado: com a chave publicável o servidor recusa a inscrição.
-  const { data: { session } } = await sb.auth.getSession();
-  if (!session || !ui.estado) return;
-  await sb.realtime.setAuth(session.access_token);
-  // Nome novo a cada vez: com o mesmo nome a biblioteca devolveria o canal antigo, ainda com erro.
-  const canal = sb.channel('mudancas-' + Date.now())
-    .on('postgres_changes', { event: '*', schema: 'public' }, () => {
-      clearTimeout(timerRecarga);
-      timerRecarga = setTimeout(() => atualizar().catch(() => {}), 300);
-    })
-    .subscribe((status) => {
-      // Se o canal cair (rede, token renovado...), tenta de novo em 3s e recarrega o que perdeu.
-      // Avisos de canais antigos (fechados por nós mesmos) são ignorados.
-      if (canal !== canalAtual || !['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status) || !ui.estado) return;
-      clearTimeout(timerReconexao);
-      timerReconexao = setTimeout(() => { if (ui.estado) { ouvirMudancas().catch(() => {}); atualizar().catch(() => {}); } }, 3000);
-    });
-  canalAtual = canal;
-}
-
-// Reserva: se o tempo real cair, a tela ainda se atualiza a cada 10s.
-setInterval(() => { if (ui.estado) atualizar().catch(() => {}); }, 10000);
+// Atualização "em tempo real": a cada 3s busca o estado; só redesenha se mudou e ninguém está digitando.
+setInterval(async () => {
+  if (!ui.sid || !ui.estado) return;
+  try {
+    const e = await api('estado');
+    const j = JSON.stringify({ ...e, agora: '' });
+    if (j === ui.ultimoJson) return;
+    ui.ultimoJson = j;
+    ui.estado = e;
+    const foco = document.activeElement;
+    if (foco && ['INPUT', 'TEXTAREA', 'SELECT'].includes(foco.tagName)) return;
+    render();
+  } catch { /* servidor fora do ar: tenta de novo no próximo ciclo */ }
+}, 3000);
 
 // ---------- componentes ----------
 function topo(titulo, { voltar } = {}) {
+  const perfil = '#/' + (ui.estado.usuario.papel === 'professor' ? 'prof' : 'aluno') + '/perfil';
   return '<header class="top-bar">' +
-    (voltar ? '<a class="icone-btn" href="' + voltar + '" aria-label="Voltar">' + svg('voltar') + '</a>' : '<span class="marca-mini" aria-hidden="true">' + svg('bola', 19) + '</span>') +
+    (voltar ? '<a class="icone-btn" href="' + voltar + '" aria-label="Voltar">' + svg('voltar', 24) + '</a>' : logoBola(30)) +
     '<h1>' + esc(titulo) + '</h1>' +
-    '<button type="button" class="icone-btn" data-acao="sair" aria-label="Sair" title="Sair">' + svg('sair') + '</button></header>';
+    '<a class="icone-btn" href="' + perfil + '" aria-label="Perfil" title="Perfil">' + svg('perfil', 28) + '</a></header>';
 }
+const saudacao = () => '<h2>Olá, ' + esc(primeiroNome(ui.estado.usuario.nome)) + '!</h2>';
 
+// Ponto branco na barra: placar esperando a decisão de quem está logado.
+function temNovidade(rota) {
+  const e = ui.estado;
+  if (rota === '#/prof/partidas') return e.partidas.some((p) => p.status === 'disputa');
+  if (rota === '#/aluno') return e.partidas.some((p) => p.status === 'pendente' && (p.a === e.usuario.id || p.b === e.usuario.id) && p.registradoPor !== e.usuario.id);
+  return false;
+}
+const RECORTE = '<svg class="recorte" viewBox="0 0 88 41" aria-hidden="true"><path d="M0 0C7 0 9 4 11 9A34 34 0 0 0 76 9C78 4 80 0 88 0Z"/></svg>';
 function nav(itens, atual) {
   return '<nav class="nav" aria-label="Navegação principal">' + itens.map(([rota, rotulo, icone]) =>
-    '<a href="' + rota + '"' + (rota === atual ? ' class="on" aria-current="page"' : '') + '><span class="nav-ic">' + svg(icone, 22) + '</span>' + rotulo + '</a>'
+    '<a href="' + rota + '"' + (rota === atual ? ' class="on" aria-current="page"' : '') + '>' + (rota === atual ? RECORTE : '') + '<span class="nav-ic">' + svg(icone, rota === atual ? 28 : 24) + (rota !== atual && temNovidade(rota) ? '<i class="ponto" title="Novidade"></i>' : '') + '</span>' + rotulo + '</a>'
   ).join('') + '</nav>';
 }
 const NAV_PROF = [['#/prof', 'Início', 'inicio'], ['#/prof/alunos', 'Alunos', 'alunos'], ['#/prof/aulas', 'Aulas', 'agenda'], ['#/prof/partidas', 'Partidas', 'bola']];
@@ -349,16 +306,13 @@ function lerSets(fd) {
 
 // ---------- telas ----------
 function telaLogin() {
-  return '<div class="auth"><div class="auth-arte"><div class="marca-q">' + svg('bola', 32) + '</div>' +
-    '<div class="wordmark">MatchPoint</div><p>Aulas, desafios e ranking do seu grupo de tênis.</p></div>' +
+  return '<div class="auth"><div class="auth-arte"><div class="marca-login">' + logoBola(48) + '<div class="wordmark">MatchPoint</div></div>' +
+    '<p>Aulas, desafios e ranking do seu grupo de tênis.</p></div>' +
     '<div class="auth-form"><div><h2>Boas-vindas</h2><p class="muted" style="margin-top:4px">Entre para ver suas aulas e o ranking da turma.</p></div>' +
-    '<form data-form="login" style="display:flex;flex-direction:column;gap:12px">' +
-    '<label class="campo">E-mail<input name="email" type="email" autocomplete="username" required></label>' +
-    '<label class="campo">Senha<input name="senha" type="password" autocomplete="current-password" required></label>' +
-    '<button class="btn" type="submit">' + svg('seta', 18) + 'Entrar</button></form>' +
-    '<div class="teste"><span class="muted">Usuários de teste (preenche o e-mail)</span>' +
-    (QUADRO && QUADRO !== 'professor' ? '' : '<button type="button" class="btn sec pequeno" data-acao="login-teste" data-email="professor@matchpoint.app">Professor (Carlos)</button>') +
-    (QUADRO && QUADRO !== 'aluno' ? '' : '<button type="button" class="btn sec pequeno" data-acao="login-teste" data-email="aluno@matchpoint.app">Aluno (João)</button>') + '</div>' +
+    '<div class="teste"><span class="muted">Escolha um perfil de demonstração</span>' +
+    (QUADRO && QUADRO !== 'professor' ? '' : '<button type="button" class="btn sec pequeno" data-acao="login-teste" data-email="professor">Entrar como professor (Carlos)</button>') +
+    (QUADRO && QUADRO !== 'aluno' ? '' : '<button type="button" class="btn sec pequeno" data-acao="login-teste" data-email="aluno">Entrar como aluno (João)</button>') + '</div>' +
+    '<button type="button" class="link" data-acao="reset">Reiniciar dados da demonstração</button>' +
     '</div></div>';
 }
 
@@ -374,22 +328,19 @@ function profDashboard() {
   const totalAlunos = new Set(e.turmas.flatMap((t) => t.membros)).size;
   const dataHoje = hoje.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'short' }).replace('-feira', '').replace('.', '');
 
-  let h = topo('Olá, ' + primeiroNome(e.usuario.nome)) + '<main class="conteudo">' +
-    '<section class="hero-card"><span class="eyebrow">' + esc(dataHoje) + '</span><h2>Pronto para a quadra?</h2>' +
+  let h = topo('MatchPoint') + '<main class="conteudo">' +
+    saudacao() + '<section class="hero-card"><span class="eyebrow">' + esc(dataHoje) + '</span><h2>Pronto para a quadra?</h2>' +
     '<p>' + (aulasHoje ? 'Você tem ' + aulasHoje + (aulasHoje > 1 ? ' aulas' : ' aula') + ' hoje.' : futuras.length + (futuras.length === 1 ? ' aula agendada.' : ' aulas agendadas.')) + '</p>' +
-    '<div class="hero-bola" aria-hidden="true">' + svg('bola', 56) + '</div></section>';
+    '<div class="hero-bola" aria-hidden="true">' + logoBola(84) + '</div></section>';
 
   if (prox) {
     const t = e.turmas.find((x) => x.id === prox.turmaId);
     const conf = t.membros.filter((m) => ocupaVaga(prox.presencas[m])).length;
     h += secao('Próxima aula', '#/prof/aulas', 'Ver aulas') +
-      '<div class="aula-card"><div class="hora"><strong>' + hora(prox.inicio) + '</strong><span>' + diaCurto(prox.inicio) + '</span></div>' +
-      '<div class="aula-info"><strong>' + esc(t.nome) + '</strong><span>' + esc(prox.quadra) + (prox.tema ? ' · ' + esc(prox.tema) : '') + '</span></div>' +
-      '<span class="selo ' + (conf ? 'ok' : 'pend') + '">' + conf + '/' + t.membros.length + '</span></div>' +
-      '<section class="card"><div class="linha"><h3 style="font-size:15px">' + conf + ' de ' + t.membros.length + ' alunos confirmaram</h3></div>' +
+      cardAulaProf(prox) +
+      '<section class="card"><h3>Lista de presença</h3><span class="muted">' + conf + ' de ' + t.membros.length + ' alunos confirmaram</span>' +
       '<div class="barra"><span style="width:' + (t.membros.length ? Math.round(conf / t.membros.length * 100) : 0) + '%"></span></div>' +
-      '<span class="muted" style="font-size:12px;margin-top:-4px">Aula com ' + prox.vagas + ' vagas · ' + esc(t.nome) + ' tem ' + t.membros.length + (t.membros.length === 1 ? ' aluno' : ' alunos') + '</span>' +
-      '<ul class="lista">' + t.membros.map((m) => {
+      '<ul class="lista chamada">' + t.membros.map((m) => {
         const p = prox.presencas[m];
         return '<li>' + avatar(m, nome(m), 'mini') + '<div class="nome"><strong>' + esc(nome(m)) + '</strong><span>' + seloPresenca(p, prox) + '</span>' + (p && p.motivo ? '<span class="muted">Motivo: ' + esc(p.motivo) + '</span>' : '') + '</div>' +
           '<button class="btn sec pequeno" data-acao="marcar" data-aula="' + prox.id + '" data-aluno="' + m + '" data-status="presente" aria-label="Marcar ' + esc(nome(m)) + ' presente">P</button>' +
@@ -405,8 +356,7 @@ function profDashboard() {
     (pendentes.length ? aviso_card('relogio', pendentes.length + (pendentes.length > 1 ? ' placares aguardando' : ' placar aguardando') + ' o adversário', 'Confirmação automática em 24h', 'neutro', '#/prof/partidas') : '') +
     (!disputas.length && !pendentes.length ? aviso_card('check', 'Tudo em dia', 'Nenhuma pendência no momento.', 'ok') : '');
 
-  h += secao('Resumo') + '<div class="metricas">' + metrica(e.turmas.length, e.turmas.length === 1 ? 'Turma' : 'Turmas') + metrica(totalAlunos, 'Alunos') + metrica(futuras.length, 'Aulas agendadas') + '</div>' +
-    '<button type="button" class="link" data-acao="reset">Reiniciar dados da demonstração</button></main>' + nav(NAV_PROF, '#/prof');
+  h += secao('Resumo') + '<div class="metricas">' + metrica(e.turmas.length, e.turmas.length === 1 ? 'Turma' : 'Turmas') + metrica(totalAlunos, 'Alunos') + metrica(futuras.length, 'Aulas agendadas') + '</div></main>' + nav(NAV_PROF, '#/prof');
   return h;
 }
 
@@ -468,10 +418,9 @@ function cardAulaProf(a, passada) {
   const membros = t ? t.membros : [];
   // Aula passada: quem esteve presente. Próxima aula: quem da turma já ocupa vaga.
   const conf = passada ? Object.values(a.presencas).filter((p) => p.status === 'presente').length : membros.filter((m) => ocupaVaga(a.presencas[m])).length;
-  return '<div class="aula-card"><div class="hora"><strong>' + hora(a.inicio) + '</strong><span>' + diaCurto(a.inicio) + '</span></div>' +
-    '<div class="aula-info"><strong>' + esc(t ? t.nome : '') + '</strong><span>' + esc(a.quadra) + (a.tema ? ' · ' + esc(a.tema) : '') + '</span>' +
-    (a.comentario ? '<span>Comentário: ' + esc(a.comentario) + '</span>' : '') + '</div>' +
-    '<span class="selo ' + (passada ? 'ok' : 'pend') + '">' + conf + (passada ? ' presentes' : '/' + membros.length) + '</span></div>';
+  return '<article class="aula-card"><h3>' + esc(a.tema || 'Aula') + '</h3><p>' + diaCurto(a.inicio) + ', ' + hora(a.inicio) + ' - ' + esc(a.quadra) + ' - ' + conf + ' de ' + a.vagas + (passada ? ' presentes' : ' vagas') + '</p>' +
+    (passada ? '' : bolinhas(conf, a.vagas)) + '<div class="rodape-aula">' + (passada ? '<span class="selo ok">Realizada</span>' : conf ? '<span class="selo ok">' + conf + (conf > 1 ? ' confirmados' : ' confirmado') + '</span>' : '<span class="selo pend">Sem confirmação</span>') + '<span>' + esc(t ? t.nome : '') + '</span></div>' +
+    (a.comentario ? '<span class="comentario">Comentário: ' + esc(a.comentario) + '</span>' : '') + '</article>';
 }
 
 function profPartidas() {
@@ -513,8 +462,8 @@ function alunoHome() {
   const e = ui.estado;
   const eu = e.usuario.id;
   if (!e.turmas.length) {
-    return topo('Olá, ' + primeiroNome(e.usuario.nome)) +
-      '<main class="conteudo"><section class="hero-card"><span class="eyebrow">Bem-vindo</span><h2>Seu jogo começa aqui.</h2><p>Você ainda não está em nenhuma turma.</p><div class="hero-bola" aria-hidden="true">' + svg('bola', 56) + '</div></section>' +
+    return topo('MatchPoint') +
+      '<main class="conteudo">' + saudacao() + '<section class="hero-card"><span class="eyebrow">Bem-vindo</span><h2>Seu jogo começa aqui.</h2><p>Você ainda não está em nenhuma turma.</p><div class="hero-bola" aria-hidden="true">' + logoBola(84) + '</div></section>' +
       '<a class="btn" href="#/aluno/convite">' + svg('convite', 18) + 'Entrar com código de convite</a></main>' + nav(NAV_ALUNO, '#/aluno');
   }
   const t = e.turmas[0];
@@ -525,7 +474,7 @@ function alunoHome() {
   const minhasDisputas = e.partidas.filter((p) => p.status === 'disputa' && (p.a === eu || p.b === eu));
   const desafios = e.desafios.filter((d) => d.para === eu || d.de === eu);
 
-  let h = topo('Olá, ' + primeiroNome(e.usuario.nome)) + '<main class="conteudo">';
+  let h = topo('MatchPoint') + '<main class="conteudo">' + saudacao();
 
   if (prox) {
     const minha = prox.presencas[eu];
@@ -534,21 +483,15 @@ function alunoHome() {
     const pode = agora() < limite;
     const hl = new Date(limite).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     const conf = Object.values(prox.presencas).filter(ocupaVaga).length;
-    const d = new Date(prox.inicio);
     const tp = e.turmas.find((x) => x.id === prox.turmaId);
-    h += '<section class="proxima"><span class="eyebrow">Próxima aula</span>' +
-      '<div class="dia"><strong>' + String(d.getDate()).padStart(2, '0') + '</strong><span>' + d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '') + '<br>' + diaCurto(prox.inicio).split(' ')[0] + '</span></div>' +
-      '<h2>' + esc(prox.tema || (tp ? tp.nome : 'Aula')) + '</h2>' +
-      '<span class="info">' + svg('relogio', 17) + hora(prox.inicio) + ' · ' + esc(prox.quadra) + ' · ' + conf + ' de ' + prox.vagas + ' vagas</span>';
+    h += secao('Sua próxima aula') + '<article class="aula-card"><h3>' + esc(prox.tema || (tp ? tp.nome : 'Aula')) + '</h3><p>' + diaCurto(prox.inicio) + ', ' + hora(prox.inicio) + ' - ' + esc(prox.quadra) + ' - ' + conf + ' de ' + prox.vagas + ' vagas</p>' +
+      bolinhas(conf, prox.vagas) + '<div class="rodape-aula">' + seloPresenca(minha, prox) + '<span>' + svg('perfil', 22) + 'Professor</span></div></article>';
     if (status === 'confirmado' && !ui.cancelando) {
-      h += '<div class="botoes"><span class="confirmado">' + svg('check', 18) + 'Presença confirmada</span>' +
-        '<button class="btn claro pequeno" style="min-height:44px;flex:0 0 auto" data-acao="cancelar-presenca"' + (pode ? '' : ' disabled') + '>Cancelar</button></div>';
-    } else if (status === 'presente') {
-      h += '<span class="confirmado">' + svg('check', 18) + 'Presença registrada pelo professor</span>';
-    } else if (!ui.cancelando) {
-      h += '<button class="btn bola" data-acao="presenca" data-aula="' + prox.id + '"' + (pode ? '' : ' disabled') + '>' + svg('check', 18) + (status === 'cancelado' ? 'Confirmar presença de novo' : 'Confirmar presença') + '</button>';
+      h += '<div class="botoes"><a class="btn sec" href="#/aluno/agenda">Ver aula</a><button class="btn perigo" data-acao="cancelar-presenca"' + (pode ? '' : ' disabled') + '>Cancelar</button></div>';
+    } else if (status !== 'presente' && !ui.cancelando) {
+      h += '<button class="btn" data-acao="presenca" data-aula="' + prox.id + '"' + (pode ? '' : ' disabled') + '>' + (status === 'cancelado' ? 'Confirmar de novo' : 'Confirmar presença') + '</button>';
     }
-    h += '<span class="prazo">' + (status === 'presente' ? 'Bom treino!' : pode ? 'Confirme ou cancele até ' + hl + ' (4h antes da aula).' : 'Prazo encerrado. O professor marca a presença no dia.') + '</span></section>';
+    h += '<p class="muted">' + (status === 'presente' ? 'Presença registrada pelo professor. Bom treino!' : pode ? 'Confirme ou cancele até ' + hl + ' (4h antes da aula).' : 'Prazo encerrado. O professor marca a presença no dia.') + '</p>';
     if (ui.cancelando) {
       h += '<form class="card" data-form="cancelar" data-aula="' + prox.id + '"><h3>Cancelar presença</h3><label class="campo">Motivo (opcional)<input name="motivo" placeholder="Ex.: consulta médica"></label>' +
         '<div class="botoes"><button type="button" class="btn sec pequeno" data-acao="desistir-cancelar">Voltar</button><button class="btn perigo pequeno" type="submit">Cancelar presença</button></div></form>';
@@ -562,7 +505,7 @@ function alunoHome() {
       h += '<form data-form="contestar" data-partida="' + p.id + '" style="display:flex;flex-direction:column;gap:10px"><label class="campo">O que estava errado?<input name="motivo" required placeholder="Ex.: o segundo set foi 6-4 para mim"></label>' +
         '<div class="botoes"><button type="button" class="btn sec pequeno" data-acao="desistir-contestar">Voltar</button><button class="btn perigo pequeno" type="submit">Enviar contestação</button></div></form>';
     } else {
-      h += '<div class="botoes"><button class="btn perigo pequeno" style="min-height:44px" data-acao="contestar" data-id="' + p.id + '">Contestar</button><button class="btn pequeno" style="min-height:44px" data-acao="confirmar-placar" data-id="' + p.id + '">' + svg('check', 16) + 'Confirmar</button></div>';
+      h += '<div class="botoes"><button class="btn perigo pequeno" style="min-height:44px" data-acao="contestar" data-id="' + p.id + '">Contestar</button><button class="btn sec pequeno" style="min-height:44px" data-acao="confirmar-placar" data-id="' + p.id + '">' + svg('check', 16) + 'Confirmar</button></div>';
     }
     h += '</section>';
   }
@@ -575,7 +518,7 @@ function alunoHome() {
   }
 
   h += secao('Sua posição', '#/aluno/ranking', 'Ver ranking') +
-    '<div class="evolucao"><div><span>RANKING · ' + esc(t.nome).toUpperCase() + '</span><strong>' + pos + 'º</strong><small>' + linha.pontos + ' pts · ' + linha.v + 'V ' + linha.d + 'D</small></div>' +
+    '<div class="evolucao"><div><span>RANKING · ' + esc(t.nome).toUpperCase() + '</span><strong>' + pos + 'º</strong><small><b class="pts">' + linha.pontos + ' pts</b> ' + linha.v + 'V ' + linha.d + 'D</small></div>' +
     '<div><span>FUNDAMENTOS</span><strong>' + (e.eu && media(e.eu.fundamentos) ? decimal(media(e.eu.fundamentos)) : '–') + '</strong><small>média de 1 a 5</small></div></div>';
 
   if (desafios.length) {
@@ -633,7 +576,7 @@ function alunoDesempenho() {
     secao('Últimas partidas') + '<div class="card" style="padding:8px 12px"><ul class="lista">' + (minhas.length ? minhas.map((p) => {
       const ganhei = vencedor(p) === eu;
       const adv = p.a === eu ? p.b : p.a;
-      return '<li><span class="avatar mini ' + (ganhei ? 'v' : 'd') + '">' + (ganhei ? 'V' : 'D') + '</span><span class="nome"><strong>vs ' + esc(nome(adv)) + '</strong><span class="muted">' + placar(p) + ' · ' + so_data(p.criadoEm) + '</span></span><span class="pts">' + (ganhei ? '+10' : '+0') + '</span></li>';
+      return '<li><span class="avatar mini ' + (ganhei ? 'v' : 'd') + '">' + (ganhei ? 'V' : 'D') + '</span><span class="nome"><strong>vs ' + esc(nome(adv)) + '</strong><span class="muted">' + placar(p) + ' · ' + so_data(p.criadoEm) + '</span></span><span class="pts">' + (ganhei ? '+10' : '+0') + ' pts</span></li>';
     }).join('') : '<li class="vazio">Nenhuma partida confirmada.</li>') + '</ul></div></main>' + nav(NAV_ALUNO, '#/aluno/desempenho');
 }
 
@@ -663,7 +606,7 @@ function alunoRanking() {
 }
 
 function alunoConvite() {
-  return '<div class="convite-tela"><div class="quadra-arte"><div class="linhas-quadra"></div><div class="bola-flutuante" aria-hidden="true">' + svg('bola', 78) + '</div>' +
+  return '<div class="convite-tela"><div class="quadra-arte"><div class="linhas-quadra"></div><div class="bola-flutuante" aria-hidden="true">' + logoBola(78) + '</div>' +
     '<a class="icone-btn" href="#/aluno" aria-label="Voltar">' + svg('voltar') + '</a></div>' +
     '<div class="convite-texto"><span class="eyebrow">Convite da turma</span><h2>Seu jogo começa aqui.</h2>' +
     '<p class="muted">Digite o código que seu professor compartilhou. Pelo código você entra direto, sem aprovação.</p>' +
@@ -687,18 +630,32 @@ function alunoRegistrar() {
     '<button class="btn" type="submit">' + svg('check', 18) + 'Enviar para confirmação</button></form></main>' + nav(NAV_ALUNO, '');
 }
 
+function telaPerfil() {
+  const e = ui.estado;
+  const u = e.usuario;
+  const prof = u.papel === 'professor';
+  return topo('Perfil') + '<main class="conteudo"><div class="perfil">' + avatar(u.id, u.nome.replace(/^Prof\.\s*/, ''), 'grande') + '<div><h2>' + esc(u.nome) + '</h2><p>' + (prof ? 'Professor' : 'Aluno · ' + esc(e.eu.nivel)) + '</p></div></div>' +
+    secao(e.turmas.length === 1 ? 'Sua turma' : 'Suas turmas') + '<div class="card"><ul class="lista">' + (e.turmas.map((t) => '<li><span class="nome"><strong>' + esc(t.nome) + '</strong><span class="muted">' + t.membros.length + (t.membros.length === 1 ? ' aluno' : ' alunos') + '</span></span></li>').join('') || '<li class="vazio">Nenhuma turma.</li>') + '</ul></div>' +
+    secao('Aparência') + '<div class="modos perfil-tema">' + cartaoTema() + '</div>' +
+    '<button type="button" class="btn perigo" data-acao="sair">Sair da conta</button></main>' + nav(prof ? NAV_PROF : NAV_ALUNO, '');
+}
+
 // Painel lateral (só aparece no computador): mostra o fluxo do perfil logado, como no protótipo do Gabriel.
 const PASSOS = {
   professor: [['#/prof', 'Início e presenças'], ['#/prof/alunos', 'Alunos e convite'], ['#/prof/aulas', 'Criar aula'], ['#/prof/partidas', 'Partidas e disputas']],
   aluno: [['#/aluno', 'Início e presença'], ['#/aluno/agenda', 'Agenda'], ['#/aluno/desempenho', 'Desempenho'], ['#/aluno/ranking', 'Ranking e desafios'], ['#/aluno/registrar', 'Registrar resultado'], ['#/aluno/convite', 'Entrar em turma']]
 };
+function cartaoTema() {
+  return '<button type="button" class="modo' + (temaEscuro() ? ' on' : '') + '" data-acao="tema" role="switch" aria-checked="' + temaEscuro() + '"><span class="chave" aria-hidden="true"></span>' +
+    '<span><strong>Tema escuro</strong>Troca o verde da quadra pelo azul.</span></button>';
+}
 function cartaoModo() {
-  return '<a class="modo' + (DUO ? ' on' : '') + '" href="' + (DUO ? location.pathname : '?duo=1') + '" role="switch" aria-checked="' + DUO + '"><span class="chave" aria-hidden="true"></span>' +
-    '<span><strong>Modo apresentação</strong>' + (DUO ? 'Dois celulares lado a lado. Clique para voltar a um só.' : 'Mostra professor e aluno lado a lado, cada um com o próprio login.') + '</span></a>';
+  return '<div class="modos">' + cartaoTema() + '<a class="modo' + (DUO ? ' on' : '') + '" href="' + (DUO ? location.pathname : '?duo=1') + '" role="switch" aria-checked="' + DUO + '"><span class="chave" aria-hidden="true"></span>' +
+    '<span><strong>Modo apresentação</strong>' + (DUO ? 'Dois celulares lado a lado. Clique para voltar a um só.' : 'Mostra professor e aluno lado a lado, cada um com o próprio login.') + '</span></a></div>';
 }
 function painel(rota) {
   const papel = ui.estado ? ui.estado.usuario.papel : null;
-  const marca = '<div class="marca-painel"><div class="marca-q">' + svg('bola', 28) + '</div><div><strong>MatchPoint</strong><span>Protótipo funcional · FATEC Olímpia</span></div></div>';
+  const marca = '<div class="marca-painel"><div class="marca-q">' + logoBola(30) + '</div><div><strong>MatchPoint</strong><span>Demonstração · FATEC Olímpia</span></div></div>';
   if (DUO) {
     return marca + '<span class="eyebrow" style="color:var(--cinza);margin:0 0 14px 14px">Como apresentar</span>' +
       '<p class="dica texto">1. No celular da esquerda, entre como <strong>professor</strong>.</p><p class="dica texto">2. No da direita, entre como <strong>aluno</strong>.</p>' +
@@ -708,14 +665,14 @@ function painel(rota) {
     '<div class="papel" aria-label="Perfil"><span class="' + (papel === 'professor' ? 'on' : '') + '">Professor</span><span class="' + (papel === 'aluno' ? 'on' : '') + '">Aluno</span></div>';
   if (!papel) {
     return h + '<span class="eyebrow" style="color:var(--cinza);margin:0 0 14px 14px">Como testar</span>' +
-      '<p class="dica texto">1. Entre como <strong>professor</strong> nesta janela.</p><p class="dica texto">2. Abra outra janela e entre como <strong>aluno</strong>.</p>' +
+      '<p class="dica texto">1. Entre como <strong>professor</strong> nesta janela.</p><p class="dica texto">2. Neste mesmo navegador, abra outra janela e entre como <strong>aluno</strong>.</p>' +
       '<p class="dica texto">3. Confirme presença no aluno e veja a lista do professor mudar sozinha.</p>' + cartaoModo();
   }
   const passos = PASSOS[papel];
   const atual = passos.some(([r]) => r === rota) ? rota : rota.startsWith('#/prof/avaliar') ? '#/prof/alunos' : '';
   return h + '<span class="eyebrow" style="color:var(--cinza);margin:0 0 14px 14px">Fluxo ' + papel + '</span><div class="passos">' +
     passos.map(([r, rotulo], i) => (i ? '<div class="passo-linha"></div>' : '') + '<a class="passo' + (r === atual ? ' on' : '') + '" href="' + r + '"><span>' + String(i + 1).padStart(2, '0') + '</span><strong>' + rotulo + '</strong>' + svg('seta', 18) + '</a>').join('') +
-    '</div><p class="dica">Abra o professor e o aluno em duas janelas lado a lado: o que um faz aparece na tela do outro.</p>' + cartaoModo();
+    '</div><p class="dica">Abra o professor e o aluno em duas janelas deste navegador: o que um faz aparece na tela do outro.</p>' + cartaoModo();
 }
 
 // ---------- roteamento ----------
@@ -741,9 +698,9 @@ function render() {
   if (papel === 'aluno' && !rota.startsWith('/aluno')) { location.hash = '#/aluno'; return; }
   const partes = rota.split('/').filter(Boolean);
   const telas = {
-    'prof': profDashboard, 'prof/alunos': profAlunos, 'prof/aulas': profAulas, 'prof/partidas': profPartidas,
+    'prof': profDashboard, 'prof/alunos': profAlunos, 'prof/aulas': profAulas, 'prof/partidas': profPartidas, 'prof/perfil': telaPerfil,
     'aluno': alunoHome, 'aluno/agenda': alunoAgenda, 'aluno/desempenho': alunoDesempenho, 'aluno/ranking': alunoRanking,
-    'aluno/convite': alunoConvite, 'aluno/registrar': alunoRegistrar
+    'aluno/convite': alunoConvite, 'aluno/registrar': alunoRegistrar, 'aluno/perfil': telaPerfil
   };
   const rolagem = (app.querySelector('.conteudo') || {}).scrollTop || 0;
   app.innerHTML = partes[1] === 'avaliar' ? profAvaliar(partes[2]) : (telas[partes.join('/')] || telas[papel === 'professor' ? 'prof' : 'aluno'])();
@@ -759,27 +716,23 @@ document.addEventListener('click', (ev) => {
   if (!el) return;
   const d = el.dataset;
   switch (d.acao) {
-    case 'login-teste': {
-      const f = document.querySelector('form[data-form="login"]');
-      f.email.value = d.email;
-      f.senha.focus();
-      break;
-    }
-    case 'reset': acao('resetar_demo', {}); break;
+    case 'login-teste': entrar(d.email, d.senha); break;
+    case 'reset': fetch('/api/reset', { method: 'POST' }).then(() => aviso('Dados da demonstração reiniciados.')); break;
     case 'sair': sair(); break;
+    case 'tema': trocarTema(); break;
     case 'painel': mostrarPainel(!document.body.classList.contains('sem-painel')); break;
     case 'turma': ui.turmaSel = d.id; render(); break;
-    case 'marcar': acao('marcar_presenca', { p_aula: d.aula, p_aluno: d.aluno, p_status: d.status }); break;
-    case 'gerar-codigo': acao('gerar_codigo', { p_turma: d.turma }); break;
-    case 'revogar-codigo': acao('revogar_codigo', { p_turma: d.turma }); break;
-    case 'presenca': acao('presenca', { p_aula: d.aula, p_status: 'confirmado' }); break;
+    case 'marcar': acao('marcar_presenca', { aulaId: d.aula, alunoId: d.aluno, status: d.status }); break;
+    case 'gerar-codigo': acao('gerar_codigo', { turmaId: d.turma }); break;
+    case 'revogar-codigo': acao('revogar_codigo', { turmaId: d.turma }); break;
+    case 'presenca': acao('presenca', { aulaId: d.aula, status: 'confirmado' }); break;
     case 'cancelar-presenca': ui.cancelando = true; render(); break;
     case 'desistir-cancelar': ui.cancelando = false; render(); break;
-    case 'confirmar-placar': acao('placar_confirmar', { p_partida: d.id }); break;
+    case 'confirmar-placar': acao('placar_confirmar', { partidaId: d.id }); break;
     case 'contestar': ui.contestando = d.id; render(); break;
     case 'desistir-contestar': ui.contestando = null; render(); break;
-    case 'desafiar': acao('desafiar', { p_para: d.id, p_turma: d.turma }); break;
-    case 'sair-turma': acao('sair_turma', { p_turma: d.turma }).then((ok) => { if (ok) { ui.turmaSel = null; location.hash = '#/aluno'; } }); break;
+    case 'desafiar': acao('desafiar', { paraId: d.id, turmaId: d.turma }); break;
+    case 'sair-turma': acao('sair_turma', { turmaId: d.turma }).then((ok) => { if (ok) { ui.turmaSel = null; location.hash = '#/aluno'; } }); break;
   }
 });
 
@@ -790,28 +743,23 @@ document.addEventListener('submit', async (ev) => {
   const fd = new FormData(f);
   const d = f.dataset;
   switch (d.form) {
-    case 'login': entrar(fd.get('email'), fd.get('senha')); break;
     case 'avaliar': {
       const fundamentos = Object.fromEntries(FUNDAMENTOS.map(([k]) => [k, Number(fd.get(k))]));
-      if (await acao('avaliar', { p_aluno: d.aluno, p_nivel: fd.get('nivel'), p_fundamentos: fundamentos, p_comentario: fd.get('comentario') })) location.hash = '#/prof/alunos';
+      if (await acao('avaliar', { alunoId: d.aluno, nivel: fd.get('nivel'), fundamentos, comentario: fd.get('comentario') })) location.hash = '#/prof/alunos';
       break;
     }
-    case 'criar-aula': {
-      // Data e hora digitadas no fuso do navegador; o banco guarda em UTC.
-      const inicio = new Date(fd.get('data') + 'T' + fd.get('hora') + ':00');
-      if (Number.isNaN(inicio.getTime())) { aviso('Data ou horário inválido.', true); break; }
-      acao('criar_aula', { p_turma: fd.get('turmaId'), p_inicio: inicio.toISOString(), p_quadra: fd.get('quadra'), p_tema: fd.get('tema'), p_vagas: Number(fd.get('vagas')) });
+    case 'criar-aula':
+      acao('criar_aula', { turmaId: fd.get('turmaId'), data: fd.get('data'), hora: fd.get('hora'), quadra: fd.get('quadra'), tema: fd.get('tema'), vagas: Number(fd.get('vagas')) });
       break;
-    }
-    case 'validar': acao('validar_placar', { p_partida: d.partida, p_sets: lerSets(fd) }); break;
-    case 'lancar': acao('lancar_placar', { p_turma: fd.get('turmaId'), p_a: fd.get('a'), p_b: fd.get('b'), p_sets: lerSets(fd) }); break;
-    case 'cancelar': ui.cancelando = false; acao('presenca', { p_aula: d.aula, p_status: 'cancelado', p_motivo: fd.get('motivo') }); break;
-    case 'contestar': ui.contestando = null; acao('placar_contestar', { p_partida: d.partida, p_motivo: fd.get('motivo') }); break;
+    case 'validar': acao('validar_placar', { partidaId: d.partida, sets: lerSets(fd) }); break;
+    case 'lancar': acao('lancar_placar', { turmaId: fd.get('turmaId'), a: fd.get('a'), b: fd.get('b'), sets: lerSets(fd) }); break;
+    case 'cancelar': ui.cancelando = false; acao('presenca', { aulaId: d.aula, status: 'cancelado', motivo: fd.get('motivo') }); break;
+    case 'contestar': ui.contestando = null; acao('placar_contestar', { partidaId: d.partida, motivo: fd.get('motivo') }); break;
     case 'codigo':
-      if (await acao('entrar_codigo', { p_codigo: fd.get('codigo') })) location.hash = '#/aluno';
+      if (await acao('entrar_codigo', { codigo: fd.get('codigo') })) location.hash = '#/aluno';
       break;
     case 'registrar':
-      if (await acao('registrar_resultado', { p_adversario: fd.get('adversarioId'), p_turma: fd.get('turmaId'), p_sets: lerSets(fd) })) location.hash = '#/aluno';
+      if (await acao('registrar_resultado', { adversarioId: fd.get('adversarioId'), turmaId: fd.get('turmaId'), sets: lerSets(fd) })) location.hash = '#/aluno';
       break;
   }
 });
@@ -819,9 +767,11 @@ document.addEventListener('submit', async (ev) => {
 // Ao abrir a página: se a aba já tinha sessão, recupera o estado.
 (async () => {
   if (DUO) { montarDuo(); return; }
-  try {
-    await atualizar(true);
-    if (ui.estado) ouvirMudancas().catch(() => {});
-  } catch (e) { ui.estado = null; aviso(e.message, true); }
+  if (ui.sid) {
+    try {
+      ui.estado = await api('estado');
+      ui.ultimoJson = JSON.stringify({ ...ui.estado, agora: '' });
+    } catch { ui.estado = null; }
+  }
   render();
 })();
