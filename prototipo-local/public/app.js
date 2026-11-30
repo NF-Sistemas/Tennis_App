@@ -20,14 +20,15 @@ if (!QUADRO && painelFechado()) mostrarPainel(true);
 
 const HORA = 3600 * 1000;
 const FUNDAMENTOS = [['saque', 'Saque'], ['forehand', 'Forehand'], ['backhand', 'Backhand'], ['voleio', 'Voleio'], ['movimentacao', 'Movimentação']];
-// Ícones do protótipo do Gabriel (traço de 1.8, estilo Material).
+// Ícones de traço do protótipo do Gabriel, com os da barra inferior desenhados pelo Túlio no brandbook.
 const ICONES = {
-  inicio: '<path d="m3 11 9-7 9 7"/><path d="M5.5 10v10h13V10M10 20v-6h4v6"/>',
+  inicio: '<path d="M2 13 12 3l10 10M4.500 11v10h5v-5a2.500 2.500 0 0 1 5 0v5h5V11"/>',
   alunos: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3.5 19c.5-4 2.5-6 5.5-6s5 2 5.5 6m.5-5c2.8.2 4.5 1.8 5 4.5"/>',
-  agenda: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M8 3v4m8-4v4M3.5 10h17"/>',
+  agenda: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 11h18"/>',
+  perfil: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="9.500" r="3.200"/><path d="M5.800 19.500c1.500-5 10.900-5 12.400 0"/>',
   bola: '<circle cx="12" cy="12" r="9"/><path d="M5.5 6.2c3 1 4.4 3.3 4.4 5.8s-1.4 4.8-4.4 5.8M18.5 6.2c-3 1-4.4 3.3-4.4 5.8s1.4 4.8 4.4 5.8"/>',
-  desempenho: '<path d="M5 19V9m7 10V5m7 14v-7"/>',
-  ranking: '<path d="M8 20v-8h8v8M4 20v-5h4v5m8 0V8h4v12"/><path d="m12 3 .8 1.7 1.9.2-1.4 1.3.4 1.8-1.7-.9-1.7.9.4-1.8-1.4-1.3 1.9-.2Z"/>',
+  desempenho: '<path d="M4 21V12m8 9V2m8 19V9"/>',
+  ranking: '<path d="M7 3h10v7a5 5 0 0 1-10 0ZM7 5H3.500c0 4 1.500 5.500 4 5.500M17 5h3.500c0 4-1.500 5.500-4 5.500M12 15v4M8 21c0-1.500 1-2 4-2s4 .5 4 2Z"/>',
   seta: '<path d="M5 12h13m-5-5 5 5-5 5"/>',
   voltar: '<path d="m15 18-6-6 6-6"/>',
   chevron: '<path d="m9 18 6-6-6-6"/>',
@@ -40,6 +41,7 @@ const ICONES = {
   coroa: '<path d="m4 8 4 4 4-7 4 7 4-4-2 10H6Z"/>'
 };
 
+const CHAVE_SESSAO = QUADRO ? 'sid-' + QUADRO : 'sid';
 const ui = {
   sid: lerSessao(),
   estado: null,
@@ -49,7 +51,6 @@ const ui = {
   ultimoJson: ''
 };
 
-const CHAVE_SESSAO = QUADRO ? 'sid-' + QUADRO : 'sid';
 function lerSessao() { try { return sessionStorage.getItem(CHAVE_SESSAO); } catch { return null; } }
 function gravarSessao(v) { try { v ? sessionStorage.setItem(CHAVE_SESSAO, v) : sessionStorage.removeItem(CHAVE_SESSAO); } catch { /* sem storage: só vale até recarregar */ } }
 
@@ -84,6 +85,16 @@ function turmaAtual() {
   return ts.find((t) => t.id === ui.turmaSel) || ts[0];
 }
 function svg(nomeIcone, tam = 20) { return '<svg class="ic" width="' + tam + '" height="' + tam + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONES[nomeIcone] + '</svg>'; }
+// Símbolo do brandbook: bola amarela com costura branca, para fundo escuro.
+let idsBola = 0;
+function logoBola(tam) {
+  const id = 'bola' + (++idsBola);
+  return '<svg class="logo-bola" width="' + tam + '" height="' + tam + '" viewBox="0 0 48 48" aria-hidden="true"><clipPath id="' + id + '"><circle cx="24" cy="24" r="24"/></clipPath><g clip-path="url(#' + id + ')"><circle cx="24" cy="24" r="24" fill="#D7F05A"/><path d="M4.500 7.500C18.500 15.500 18.500 32.500 4.500 40.500M43.500 7.500C29.500 15.500 29.500 32.500 43.500 40.500" fill="none" stroke="#fff" stroke-width="3.200"/></g></svg>';
+}
+// Uma bolinha por vaga da aula: cheia é vaga ocupada, clara é vaga livre.
+function bolinhas(ocupadas, vagas) {
+  return '<span class="vagas" role="img" aria-label="' + ocupadas + ' de ' + vagas + ' vagas ocupadas">' + Array.from({ length: vagas }, (_, i) => '<i' + (i < ocupadas ? ' class="cheia"' : '') + '></i>').join('') + '</span>';
+}
 const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 // "Hoje", "Amanhã" ou "Sex 24/10"
 function diaCurto(iso) {
@@ -186,15 +197,25 @@ setInterval(async () => {
 
 // ---------- componentes ----------
 function topo(titulo, { voltar } = {}) {
+  const perfil = '#/' + (ui.estado.usuario.papel === 'professor' ? 'prof' : 'aluno') + '/perfil';
   return '<header class="top-bar">' +
-    (voltar ? '<a class="icone-btn" href="' + voltar + '" aria-label="Voltar">' + svg('voltar') + '</a>' : '<span class="marca-mini" aria-hidden="true">' + svg('bola', 19) + '</span>') +
+    (voltar ? '<a class="icone-btn" href="' + voltar + '" aria-label="Voltar">' + svg('voltar', 24) + '</a>' : logoBola(30)) +
     '<h1>' + esc(titulo) + '</h1>' +
-    '<button type="button" class="icone-btn" data-acao="sair" aria-label="Sair" title="Sair">' + svg('sair') + '</button></header>';
+    '<a class="icone-btn" href="' + perfil + '" aria-label="Perfil" title="Perfil">' + svg('perfil', 28) + '</a></header>';
 }
+const saudacao = () => '<h2>Olá, ' + esc(primeiroNome(ui.estado.usuario.nome)) + '!</h2>';
 
+// Ponto branco na barra: placar esperando a decisão de quem está logado.
+function temNovidade(rota) {
+  const e = ui.estado;
+  if (rota === '#/prof/partidas') return e.partidas.some((p) => p.status === 'disputa');
+  if (rota === '#/aluno') return e.partidas.some((p) => p.status === 'pendente' && (p.a === e.usuario.id || p.b === e.usuario.id) && p.registradoPor !== e.usuario.id);
+  return false;
+}
+const RECORTE = '<svg class="recorte" viewBox="0 0 88 41" aria-hidden="true"><path d="M0 0C7 0 9 4 11 9A34 34 0 0 0 76 9C78 4 80 0 88 0Z"/></svg>';
 function nav(itens, atual) {
   return '<nav class="nav" aria-label="Navegação principal">' + itens.map(([rota, rotulo, icone]) =>
-    '<a href="' + rota + '"' + (rota === atual ? ' class="on" aria-current="page"' : '') + '><span class="nav-ic">' + svg(icone, 22) + '</span>' + rotulo + '</a>'
+    '<a href="' + rota + '"' + (rota === atual ? ' class="on" aria-current="page"' : '') + '>' + (rota === atual ? RECORTE : '') + '<span class="nav-ic">' + svg(icone, rota === atual ? 28 : 24) + (rota !== atual && temNovidade(rota) ? '<i class="ponto" title="Novidade"></i>' : '') + '</span>' + rotulo + '</a>'
   ).join('') + '</nav>';
 }
 const NAV_PROF = [['#/prof', 'Início', 'inicio'], ['#/prof/alunos', 'Alunos', 'alunos'], ['#/prof/aulas', 'Aulas', 'agenda'], ['#/prof/partidas', 'Partidas', 'bola']];
@@ -268,8 +289,8 @@ function lerSets(fd) {
 
 // ---------- telas ----------
 function telaLogin() {
-  return '<div class="auth"><div class="auth-arte"><div class="marca-q">' + svg('bola', 32) + '</div>' +
-    '<div class="wordmark">MatchPoint</div><p>Aulas, desafios e ranking do seu grupo de tênis.</p></div>' +
+  return '<div class="auth"><div class="auth-arte"><div class="marca-login">' + logoBola(48) + '<div class="wordmark">MatchPoint</div></div>' +
+    '<p>Aulas, desafios e ranking do seu grupo de tênis.</p></div>' +
     '<div class="auth-form"><div><h2>Boas-vindas</h2><p class="muted" style="margin-top:4px">Entre para ver suas aulas e o ranking da turma.</p></div>' +
     '<form data-form="login" style="display:flex;flex-direction:column;gap:12px">' +
     '<label class="campo">E-mail<input name="email" type="email" autocomplete="username" required></label>' +
@@ -294,22 +315,19 @@ function profDashboard() {
   const totalAlunos = new Set(e.turmas.flatMap((t) => t.membros)).size;
   const dataHoje = hoje.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'short' }).replace('-feira', '').replace('.', '');
 
-  let h = topo('Olá, ' + primeiroNome(e.usuario.nome)) + '<main class="conteudo">' +
-    '<section class="hero-card"><span class="eyebrow">' + esc(dataHoje) + '</span><h2>Pronto para a quadra?</h2>' +
+  let h = topo('MatchPoint') + '<main class="conteudo">' +
+    saudacao() + '<section class="hero-card"><span class="eyebrow">' + esc(dataHoje) + '</span><h2>Pronto para a quadra?</h2>' +
     '<p>' + (aulasHoje ? 'Você tem ' + aulasHoje + (aulasHoje > 1 ? ' aulas' : ' aula') + ' hoje.' : futuras.length + (futuras.length === 1 ? ' aula agendada.' : ' aulas agendadas.')) + '</p>' +
-    '<div class="hero-bola" aria-hidden="true">' + svg('bola', 56) + '</div></section>';
+    '<div class="hero-bola" aria-hidden="true">' + logoBola(84) + '</div></section>';
 
   if (prox) {
     const t = e.turmas.find((x) => x.id === prox.turmaId);
     const conf = t.membros.filter((m) => ocupaVaga(prox.presencas[m])).length;
     h += secao('Próxima aula', '#/prof/aulas', 'Ver aulas') +
-      '<div class="aula-card"><div class="hora"><strong>' + hora(prox.inicio) + '</strong><span>' + diaCurto(prox.inicio) + '</span></div>' +
-      '<div class="aula-info"><strong>' + esc(t.nome) + '</strong><span>' + esc(prox.quadra) + (prox.tema ? ' · ' + esc(prox.tema) : '') + '</span></div>' +
-      '<span class="selo ' + (conf ? 'ok' : 'pend') + '">' + conf + '/' + t.membros.length + '</span></div>' +
-      '<section class="card"><div class="linha"><h3 style="font-size:15px">' + conf + ' de ' + t.membros.length + ' alunos confirmaram</h3></div>' +
+      cardAulaProf(prox) +
+      '<section class="card"><h3>Lista de presença</h3><span class="muted">' + conf + ' de ' + t.membros.length + ' alunos confirmaram</span>' +
       '<div class="barra"><span style="width:' + (t.membros.length ? Math.round(conf / t.membros.length * 100) : 0) + '%"></span></div>' +
-      '<span class="muted" style="font-size:12px;margin-top:-4px">Aula com ' + prox.vagas + ' vagas · ' + esc(t.nome) + ' tem ' + t.membros.length + (t.membros.length === 1 ? ' aluno' : ' alunos') + '</span>' +
-      '<ul class="lista">' + t.membros.map((m) => {
+      '<ul class="lista chamada">' + t.membros.map((m) => {
         const p = prox.presencas[m];
         return '<li>' + avatar(m, nome(m), 'mini') + '<div class="nome"><strong>' + esc(nome(m)) + '</strong><span>' + seloPresenca(p, prox) + '</span>' + (p && p.motivo ? '<span class="muted">Motivo: ' + esc(p.motivo) + '</span>' : '') + '</div>' +
           '<button class="btn sec pequeno" data-acao="marcar" data-aula="' + prox.id + '" data-aluno="' + m + '" data-status="presente" aria-label="Marcar ' + esc(nome(m)) + ' presente">P</button>' +
@@ -387,10 +405,9 @@ function cardAulaProf(a, passada) {
   const membros = t ? t.membros : [];
   // Aula passada: quem esteve presente. Próxima aula: quem da turma já ocupa vaga.
   const conf = passada ? Object.values(a.presencas).filter((p) => p.status === 'presente').length : membros.filter((m) => ocupaVaga(a.presencas[m])).length;
-  return '<div class="aula-card"><div class="hora"><strong>' + hora(a.inicio) + '</strong><span>' + diaCurto(a.inicio) + '</span></div>' +
-    '<div class="aula-info"><strong>' + esc(t ? t.nome : '') + '</strong><span>' + esc(a.quadra) + (a.tema ? ' · ' + esc(a.tema) : '') + '</span>' +
-    (a.comentario ? '<span>Comentário: ' + esc(a.comentario) + '</span>' : '') + '</div>' +
-    '<span class="selo ' + (passada ? 'ok' : 'pend') + '">' + conf + (passada ? ' presentes' : '/' + membros.length) + '</span></div>';
+  return '<article class="aula-card"><h3>' + esc(a.tema || 'Aula') + '</h3><p>' + diaCurto(a.inicio) + ', ' + hora(a.inicio) + ' - ' + esc(a.quadra) + ' - ' + conf + ' de ' + a.vagas + (passada ? ' presentes' : ' vagas') + '</p>' +
+    (passada ? '' : bolinhas(conf, a.vagas)) + '<div class="rodape-aula">' + (passada ? '<span class="selo ok">Realizada</span>' : conf ? '<span class="selo ok">' + conf + (conf > 1 ? ' confirmados' : ' confirmado') + '</span>' : '<span class="selo pend">Sem confirmação</span>') + '<span>' + esc(t ? t.nome : '') + '</span></div>' +
+    (a.comentario ? '<span class="comentario">Comentário: ' + esc(a.comentario) + '</span>' : '') + '</article>';
 }
 
 function profPartidas() {
@@ -432,8 +449,8 @@ function alunoHome() {
   const e = ui.estado;
   const eu = e.usuario.id;
   if (!e.turmas.length) {
-    return topo('Olá, ' + primeiroNome(e.usuario.nome)) +
-      '<main class="conteudo"><section class="hero-card"><span class="eyebrow">Bem-vindo</span><h2>Seu jogo começa aqui.</h2><p>Você ainda não está em nenhuma turma.</p><div class="hero-bola" aria-hidden="true">' + svg('bola', 56) + '</div></section>' +
+    return topo('MatchPoint') +
+      '<main class="conteudo">' + saudacao() + '<section class="hero-card"><span class="eyebrow">Bem-vindo</span><h2>Seu jogo começa aqui.</h2><p>Você ainda não está em nenhuma turma.</p><div class="hero-bola" aria-hidden="true">' + logoBola(84) + '</div></section>' +
       '<a class="btn" href="#/aluno/convite">' + svg('convite', 18) + 'Entrar com código de convite</a></main>' + nav(NAV_ALUNO, '#/aluno');
   }
   const t = e.turmas[0];
@@ -444,7 +461,7 @@ function alunoHome() {
   const minhasDisputas = e.partidas.filter((p) => p.status === 'disputa' && (p.a === eu || p.b === eu));
   const desafios = e.desafios.filter((d) => d.para === eu || d.de === eu);
 
-  let h = topo('Olá, ' + primeiroNome(e.usuario.nome)) + '<main class="conteudo">';
+  let h = topo('MatchPoint') + '<main class="conteudo">' + saudacao();
 
   if (prox) {
     const minha = prox.presencas[eu];
@@ -453,21 +470,15 @@ function alunoHome() {
     const pode = agora() < limite;
     const hl = new Date(limite).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     const conf = Object.values(prox.presencas).filter(ocupaVaga).length;
-    const d = new Date(prox.inicio);
     const tp = e.turmas.find((x) => x.id === prox.turmaId);
-    h += '<section class="proxima"><span class="eyebrow">Próxima aula</span>' +
-      '<div class="dia"><strong>' + String(d.getDate()).padStart(2, '0') + '</strong><span>' + d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '') + '<br>' + diaCurto(prox.inicio).split(' ')[0] + '</span></div>' +
-      '<h2>' + esc(prox.tema || (tp ? tp.nome : 'Aula')) + '</h2>' +
-      '<span class="info">' + svg('relogio', 17) + hora(prox.inicio) + ' · ' + esc(prox.quadra) + ' · ' + conf + ' de ' + prox.vagas + ' vagas</span>';
+    h += secao('Sua próxima aula') + '<article class="aula-card"><h3>' + esc(prox.tema || (tp ? tp.nome : 'Aula')) + '</h3><p>' + diaCurto(prox.inicio) + ', ' + hora(prox.inicio) + ' - ' + esc(prox.quadra) + ' - ' + conf + ' de ' + prox.vagas + ' vagas</p>' +
+      bolinhas(conf, prox.vagas) + '<div class="rodape-aula">' + seloPresenca(minha, prox) + '<span>' + svg('perfil', 22) + 'Professor</span></div></article>';
     if (status === 'confirmado' && !ui.cancelando) {
-      h += '<div class="botoes"><span class="confirmado">' + svg('check', 18) + 'Presença confirmada</span>' +
-        '<button class="btn claro pequeno" style="min-height:44px;flex:0 0 auto" data-acao="cancelar-presenca"' + (pode ? '' : ' disabled') + '>Cancelar</button></div>';
-    } else if (status === 'presente') {
-      h += '<span class="confirmado">' + svg('check', 18) + 'Presença registrada pelo professor</span>';
-    } else if (!ui.cancelando) {
-      h += '<button class="btn bola" data-acao="presenca" data-aula="' + prox.id + '"' + (pode ? '' : ' disabled') + '>' + svg('check', 18) + (status === 'cancelado' ? 'Confirmar presença de novo' : 'Confirmar presença') + '</button>';
+      h += '<div class="botoes"><a class="btn sec" href="#/aluno/agenda">Ver aula</a><button class="btn perigo" data-acao="cancelar-presenca"' + (pode ? '' : ' disabled') + '>Cancelar</button></div>';
+    } else if (status !== 'presente' && !ui.cancelando) {
+      h += '<button class="btn" data-acao="presenca" data-aula="' + prox.id + '"' + (pode ? '' : ' disabled') + '>' + (status === 'cancelado' ? 'Confirmar de novo' : 'Confirmar presença') + '</button>';
     }
-    h += '<span class="prazo">' + (status === 'presente' ? 'Bom treino!' : pode ? 'Confirme ou cancele até ' + hl + ' (4h antes da aula).' : 'Prazo encerrado. O professor marca a presença no dia.') + '</span></section>';
+    h += '<p class="muted">' + (status === 'presente' ? 'Presença registrada pelo professor. Bom treino!' : pode ? 'Confirme ou cancele até ' + hl + ' (4h antes da aula).' : 'Prazo encerrado. O professor marca a presença no dia.') + '</p>';
     if (ui.cancelando) {
       h += '<form class="card" data-form="cancelar" data-aula="' + prox.id + '"><h3>Cancelar presença</h3><label class="campo">Motivo (opcional)<input name="motivo" placeholder="Ex.: consulta médica"></label>' +
         '<div class="botoes"><button type="button" class="btn sec pequeno" data-acao="desistir-cancelar">Voltar</button><button class="btn perigo pequeno" type="submit">Cancelar presença</button></div></form>';
@@ -481,7 +492,7 @@ function alunoHome() {
       h += '<form data-form="contestar" data-partida="' + p.id + '" style="display:flex;flex-direction:column;gap:10px"><label class="campo">O que estava errado?<input name="motivo" required placeholder="Ex.: o segundo set foi 6-4 para mim"></label>' +
         '<div class="botoes"><button type="button" class="btn sec pequeno" data-acao="desistir-contestar">Voltar</button><button class="btn perigo pequeno" type="submit">Enviar contestação</button></div></form>';
     } else {
-      h += '<div class="botoes"><button class="btn perigo pequeno" style="min-height:44px" data-acao="contestar" data-id="' + p.id + '">Contestar</button><button class="btn pequeno" style="min-height:44px" data-acao="confirmar-placar" data-id="' + p.id + '">' + svg('check', 16) + 'Confirmar</button></div>';
+      h += '<div class="botoes"><button class="btn perigo pequeno" style="min-height:44px" data-acao="contestar" data-id="' + p.id + '">Contestar</button><button class="btn sec pequeno" style="min-height:44px" data-acao="confirmar-placar" data-id="' + p.id + '">' + svg('check', 16) + 'Confirmar</button></div>';
     }
     h += '</section>';
   }
@@ -494,7 +505,7 @@ function alunoHome() {
   }
 
   h += secao('Sua posição', '#/aluno/ranking', 'Ver ranking') +
-    '<div class="evolucao"><div><span>RANKING · ' + esc(t.nome).toUpperCase() + '</span><strong>' + pos + 'º</strong><small>' + linha.pontos + ' pts · ' + linha.v + 'V ' + linha.d + 'D</small></div>' +
+    '<div class="evolucao"><div><span>RANKING · ' + esc(t.nome).toUpperCase() + '</span><strong>' + pos + 'º</strong><small><b class="pts">' + linha.pontos + ' pts</b> ' + linha.v + 'V ' + linha.d + 'D</small></div>' +
     '<div><span>FUNDAMENTOS</span><strong>' + (e.eu && media(e.eu.fundamentos) ? decimal(media(e.eu.fundamentos)) : '–') + '</strong><small>média de 1 a 5</small></div></div>';
 
   if (desafios.length) {
@@ -552,7 +563,7 @@ function alunoDesempenho() {
     secao('Últimas partidas') + '<div class="card" style="padding:8px 12px"><ul class="lista">' + (minhas.length ? minhas.map((p) => {
       const ganhei = vencedor(p) === eu;
       const adv = p.a === eu ? p.b : p.a;
-      return '<li><span class="avatar mini ' + (ganhei ? 'v' : 'd') + '">' + (ganhei ? 'V' : 'D') + '</span><span class="nome"><strong>vs ' + esc(nome(adv)) + '</strong><span class="muted">' + placar(p) + ' · ' + so_data(p.criadoEm) + '</span></span><span class="pts">' + (ganhei ? '+10' : '+0') + '</span></li>';
+      return '<li><span class="avatar mini ' + (ganhei ? 'v' : 'd') + '">' + (ganhei ? 'V' : 'D') + '</span><span class="nome"><strong>vs ' + esc(nome(adv)) + '</strong><span class="muted">' + placar(p) + ' · ' + so_data(p.criadoEm) + '</span></span><span class="pts">' + (ganhei ? '+10' : '+0') + ' pts</span></li>';
     }).join('') : '<li class="vazio">Nenhuma partida confirmada.</li>') + '</ul></div></main>' + nav(NAV_ALUNO, '#/aluno/desempenho');
 }
 
@@ -582,7 +593,7 @@ function alunoRanking() {
 }
 
 function alunoConvite() {
-  return '<div class="convite-tela"><div class="quadra-arte"><div class="linhas-quadra"></div><div class="bola-flutuante" aria-hidden="true">' + svg('bola', 78) + '</div>' +
+  return '<div class="convite-tela"><div class="quadra-arte"><div class="linhas-quadra"></div><div class="bola-flutuante" aria-hidden="true">' + logoBola(78) + '</div>' +
     '<a class="icone-btn" href="#/aluno" aria-label="Voltar">' + svg('voltar') + '</a></div>' +
     '<div class="convite-texto"><span class="eyebrow">Convite da turma</span><h2>Seu jogo começa aqui.</h2>' +
     '<p class="muted">Digite o código que seu professor compartilhou. Pelo código você entra direto, sem aprovação.</p>' +
@@ -606,6 +617,15 @@ function alunoRegistrar() {
     '<button class="btn" type="submit">' + svg('check', 18) + 'Enviar para confirmação</button></form></main>' + nav(NAV_ALUNO, '');
 }
 
+function telaPerfil() {
+  const e = ui.estado;
+  const u = e.usuario;
+  const prof = u.papel === 'professor';
+  return topo('Perfil') + '<main class="conteudo"><div class="perfil">' + avatar(u.id, u.nome.replace(/^Prof\.\s*/, ''), 'grande') + '<div><h2>' + esc(u.nome) + '</h2><p>' + (prof ? 'Professor' : 'Aluno · ' + esc(e.eu.nivel)) + '</p></div></div>' +
+    secao(e.turmas.length === 1 ? 'Sua turma' : 'Suas turmas') + '<div class="card"><ul class="lista">' + (e.turmas.map((t) => '<li><span class="nome"><strong>' + esc(t.nome) + '</strong><span class="muted">' + t.membros.length + (t.membros.length === 1 ? ' aluno' : ' alunos') + '</span></span></li>').join('') || '<li class="vazio">Nenhuma turma.</li>') + '</ul></div>' +
+    '<button type="button" class="btn perigo" data-acao="sair">Sair da conta</button></main>' + nav(prof ? NAV_PROF : NAV_ALUNO, '');
+}
+
 // Painel lateral (só aparece no computador): mostra o fluxo do perfil logado, como no protótipo do Gabriel.
 const PASSOS = {
   professor: [['#/prof', 'Início e presenças'], ['#/prof/alunos', 'Alunos e convite'], ['#/prof/aulas', 'Criar aula'], ['#/prof/partidas', 'Partidas e disputas']],
@@ -617,7 +637,7 @@ function cartaoModo() {
 }
 function painel(rota) {
   const papel = ui.estado ? ui.estado.usuario.papel : null;
-  const marca = '<div class="marca-painel"><div class="marca-q">' + svg('bola', 28) + '</div><div><strong>MatchPoint</strong><span>Protótipo local · FATEC Olímpia</span></div></div>';
+  const marca = '<div class="marca-painel"><div class="marca-q">' + logoBola(30) + '</div><div><strong>MatchPoint</strong><span>Protótipo local · FATEC Olímpia</span></div></div>';
   if (DUO) {
     return marca + '<span class="eyebrow" style="color:var(--cinza);margin:0 0 14px 14px">Como apresentar</span>' +
       '<p class="dica texto">1. No celular da esquerda, entre como <strong>professor</strong>.</p><p class="dica texto">2. No da direita, entre como <strong>aluno</strong>.</p>' +
@@ -660,9 +680,9 @@ function render() {
   if (papel === 'aluno' && !rota.startsWith('/aluno')) { location.hash = '#/aluno'; return; }
   const partes = rota.split('/').filter(Boolean);
   const telas = {
-    'prof': profDashboard, 'prof/alunos': profAlunos, 'prof/aulas': profAulas, 'prof/partidas': profPartidas,
+    'prof': profDashboard, 'prof/alunos': profAlunos, 'prof/aulas': profAulas, 'prof/partidas': profPartidas, 'prof/perfil': telaPerfil,
     'aluno': alunoHome, 'aluno/agenda': alunoAgenda, 'aluno/desempenho': alunoDesempenho, 'aluno/ranking': alunoRanking,
-    'aluno/convite': alunoConvite, 'aluno/registrar': alunoRegistrar
+    'aluno/convite': alunoConvite, 'aluno/registrar': alunoRegistrar, 'aluno/perfil': telaPerfil
   };
   const rolagem = (app.querySelector('.conteudo') || {}).scrollTop || 0;
   app.innerHTML = partes[1] === 'avaliar' ? profAvaliar(partes[2]) : (telas[partes.join('/')] || telas[papel === 'professor' ? 'prof' : 'aluno'])();
