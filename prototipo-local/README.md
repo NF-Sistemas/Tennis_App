@@ -20,7 +20,13 @@ Precisa do **Node.js 18 ou mais novo**. Não tem `npm install`.
 
 A tela de login também tem botões para entrar direto com cada um.
 
-**Para apresentar com os dois ao mesmo tempo**, abra duas janelas do navegador lado a lado. Cada aba guarda o próprio login.
+**Para apresentar com os dois ao mesmo tempo**, ligue o "Modo apresentação" no painel lateral (ou abra com `?duo=1`): os dois celulares aparecem lado a lado, cada um com o próprio login.
+
+**Tema escuro:** botão no painel lateral ou no Perfil. Usa o azul do brandbook.
+
+## Versão para o navegador (GitHub Pages)
+
+`node gerar-site.js` cria a pasta `site/`, com as mesmas telas e regras, sem servidor e sem senhas. Os dados são fictícios e ficam só naquele navegador. A pasta `site/` é o conteúdo da branch `gh-pages`.
 
 ## Roteiro sugerido para a apresentação
 

@@ -18,6 +18,23 @@ function mostrarPainel(fechado) {
 }
 if (!QUADRO && painelFechado()) mostrarPainel(true);
 
+// Modo escuro: escolha de quem usa, guardada neste navegador e igual em todas as janelas.
+function temaEscuro() { return document.documentElement.dataset.tema === 'escuro'; }
+function aplicarTema(escuro) {
+  document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
+  document.querySelector('meta[name="theme-color"]').content = escuro ? '#003B73' : '#1F6F43';
+  document.querySelectorAll('[data-acao="tema"]').forEach((b) => { b.classList.toggle('on', escuro); b.setAttribute('aria-checked', String(escuro)); });
+}
+function lerTema() { try { return localStorage.getItem('mp-tema') === 'escuro'; } catch { return false; } }
+function trocarTema() {
+  const escuro = !temaEscuro();
+  aplicarTema(escuro);
+  try { localStorage.setItem('mp-tema', escuro ? 'escuro' : 'claro'); } catch { /* sem storage: vale só até recarregar */ }
+}
+aplicarTema(lerTema());
+window.addEventListener('storage', (ev) => { if (ev.key === 'mp-tema') aplicarTema(lerTema()); });
+if (QUADRO) document.body.classList.add('quadro');
+
 const HORA = 3600 * 1000;
 const FUNDAMENTOS = [['saque', 'Saque'], ['forehand', 'Forehand'], ['backhand', 'Backhand'], ['voleio', 'Voleio'], ['movimentacao', 'Movimentação']];
 // Ícones de traço do protótipo do Gabriel, com os da barra inferior desenhados pelo Túlio no brandbook.
@@ -623,6 +640,7 @@ function telaPerfil() {
   const prof = u.papel === 'professor';
   return topo('Perfil') + '<main class="conteudo"><div class="perfil">' + avatar(u.id, u.nome.replace(/^Prof\.\s*/, ''), 'grande') + '<div><h2>' + esc(u.nome) + '</h2><p>' + (prof ? 'Professor' : 'Aluno · ' + esc(e.eu.nivel)) + '</p></div></div>' +
     secao(e.turmas.length === 1 ? 'Sua turma' : 'Suas turmas') + '<div class="card"><ul class="lista">' + (e.turmas.map((t) => '<li><span class="nome"><strong>' + esc(t.nome) + '</strong><span class="muted">' + t.membros.length + (t.membros.length === 1 ? ' aluno' : ' alunos') + '</span></span></li>').join('') || '<li class="vazio">Nenhuma turma.</li>') + '</ul></div>' +
+    secao('Aparência') + '<div class="modos perfil-tema">' + cartaoTema() + '</div>' +
     '<button type="button" class="btn perigo" data-acao="sair">Sair da conta</button></main>' + nav(prof ? NAV_PROF : NAV_ALUNO, '');
 }
 
@@ -631,9 +649,13 @@ const PASSOS = {
   professor: [['#/prof', 'Início e presenças'], ['#/prof/alunos', 'Alunos e convite'], ['#/prof/aulas', 'Criar aula'], ['#/prof/partidas', 'Partidas e disputas']],
   aluno: [['#/aluno', 'Início e presença'], ['#/aluno/agenda', 'Agenda'], ['#/aluno/desempenho', 'Desempenho'], ['#/aluno/ranking', 'Ranking e desafios'], ['#/aluno/registrar', 'Registrar resultado'], ['#/aluno/convite', 'Entrar em turma']]
 };
+function cartaoTema() {
+  return '<button type="button" class="modo' + (temaEscuro() ? ' on' : '') + '" data-acao="tema" role="switch" aria-checked="' + temaEscuro() + '"><span class="chave" aria-hidden="true"></span>' +
+    '<span><strong>Tema escuro</strong>Troca o verde da quadra pelo azul.</span></button>';
+}
 function cartaoModo() {
-  return '<a class="modo' + (DUO ? ' on' : '') + '" href="' + (DUO ? location.pathname : '?duo=1') + '" role="switch" aria-checked="' + DUO + '"><span class="chave" aria-hidden="true"></span>' +
-    '<span><strong>Modo apresentação</strong>' + (DUO ? 'Dois celulares lado a lado. Clique para voltar a um só.' : 'Mostra professor e aluno lado a lado, cada um com o próprio login.') + '</span></a>';
+  return '<div class="modos">' + cartaoTema() + '<a class="modo' + (DUO ? ' on' : '') + '" href="' + (DUO ? location.pathname : '?duo=1') + '" role="switch" aria-checked="' + DUO + '"><span class="chave" aria-hidden="true"></span>' +
+    '<span><strong>Modo apresentação</strong>' + (DUO ? 'Dois celulares lado a lado. Clique para voltar a um só.' : 'Mostra professor e aluno lado a lado, cada um com o próprio login.') + '</span></a></div>';
 }
 function painel(rota) {
   const papel = ui.estado ? ui.estado.usuario.papel : null;
@@ -701,6 +723,7 @@ document.addEventListener('click', (ev) => {
     case 'login-teste': entrar(d.email, d.senha); break;
     case 'reset': fetch('/api/reset', { method: 'POST' }).then(() => aviso('Dados da demonstração reiniciados.')); break;
     case 'sair': sair(); break;
+    case 'tema': trocarTema(); break;
     case 'painel': mostrarPainel(!document.body.classList.contains('sem-painel')); break;
     case 'turma': ui.turmaSel = d.id; render(); break;
     case 'marcar': acao('marcar_presenca', { aulaId: d.aula, alunoId: d.aluno, status: d.status }); break;
