@@ -552,5 +552,5 @@ body.quadro, .quadro .aparelho { background: transparent; }
 .opcao { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--borda, #959595); border-radius: 999px; font-size: 14px; cursor: pointer; }
 .opcao:has(input:checked) { background: var(--verde-claro); color: var(--verde-texto); border-color: var(--verde); font-weight: 700; }
 .opcao input { accent-color: var(--verde); margin: 0; }
-.ranking-linha { grid-template-columns: 24px 34px 1fr auto; }
+.por-classe .ranking-linha { grid-template-columns: 24px 34px 1fr auto; }
 .ranking-linha .nome { color: inherit; text-decoration: none; }

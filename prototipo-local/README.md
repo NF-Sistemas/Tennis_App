@@ -26,20 +26,22 @@ A tela de login também tem botões para entrar direto com cada um.
 
 ## Organização das telas
 
-Segue as referências que o cliente mandou: torneios e ranking por classe ficam na frente, e aulas e turma ficam em "Mais".
+Os menus seguem os casos de uso do MVP (documento de requisitos). Professor e aluno têm menus diferentes, cada um com as próprias funções (RNF06).
 
-- **Aluno:**
-  - Início: posição na classe, próximo torneio e próxima aula.
-  - Torneios.
-  - Rankings: masculino/feminino, da 1ª à 5ª classe.
-  - Jogadores: perfil com histórico e confronto direto.
-  - Mais: agenda, turma e desafios, avaliação, registrar resultado e perfil.
 - **Professor:**
-  - Início: lista de presença e o que falta resolver.
-  - Torneios: criar, aprovar inscrições, gerar a chave, lançar placar e encerrar.
-  - Rankings.
-  - Alunos.
-  - Mais: aulas, partidas e disputas, e perfil.
+  - Início: lista de presença da próxima aula e pendências.
+  - Alunos: avaliação, nível e convite.
+  - Aulas.
+  - Partidas: disputas e placar direto.
+  - Mais.
+- **Aluno:**
+  - Início: próxima aula, placares para confirmar e posição na turma.
+  - Agenda.
+  - Desempenho.
+  - Ranking da turma: com desafio e perfil do colega.
+  - Mais: registrar resultado e entrar em turma.
+
+**Prévia pós-MVP:** torneios e ranking por classe (RFF04 a RFF06) ficam em **Mais**, com um aviso de prévia. Servem para validar com o cliente a ideia das referências que ele mandou, sem tirar o MVP da frente. O professor define a classe de cada aluno na avaliação, junto com o nível (RN03).
 
 ## Versão para o navegador (GitHub Pages)
 
@@ -53,11 +55,11 @@ Segue as referências que o cliente mandou: torneios e ranking por classe ficam 
 4. **Professor → Alunos → João:** dá notas de 1 a 5 nos fundamentos → **Aluno → Desempenho** mostra a avaliação.
 5. **Professor → Aulas:** cria uma aula → aparece na **Agenda** do aluno.
 6. **Aluno → Início → Entrar em outra turma:** `XYZ789` (expirado, dá erro) e `INI456` (entra na Iniciante B).
-7. **Aluno → Jogadores:** desafia um colega da turma. Para quem não é da turma, o botão não aparece.
-8. **Aluno → Início:** inscreve-se no Open de Verão → **Professor → Torneios:** aprova a inscrição → o aluno vê "Inscrição aprovada".
-9. **Professor → Torneios → Copa Primavera:** lança o placar da final e encerra → **Aluno → Rankings:** os pontos entram na classe.
-
-Agenda, Turma, Desempenho e Partidas agora ficam em **Mais**.
+7. **Aluno → Ranking:** desafia um colega. Tentar desafiar alguém de outra turma é bloqueado.
+8. **Prévia (Mais → Torneios):**
+   - O aluno se inscreve no Open de Verão, e o professor aprova.
+   - O professor lança a final da Copa Primavera e encerra o torneio.
+   - Os pontos entram no ranking por classe.
 
 Para voltar ao começo, use "Reiniciar demonstração" no canto superior direito da página (no computador) ou no Perfil (no celular).
 
@@ -70,11 +72,10 @@ Para voltar ao começo, use "Reiniciar demonstração" no canto superior direito
 - **RN07:** limite de 1 a 6 alunos por aula.
 - **RN08 e RN09:** vitória +10, derrota 0. Só contam partidas confirmadas.
 - **RN10:** o professor pode lançar o placar direto.
-- **Inscrição em torneio:**
-  - O aluno só se inscreve dentro do prazo, na classe e na categoria do torneio, e se houver vaga.
-  - O professor aprova cada inscrição.
-- **Chave do torneio:**
+- **Prévia de torneios (pós-MVP):**
+  - Inscrição só dentro do prazo, na classe e na categoria do torneio, e se houver vaga.
+  - O professor aprova cada inscrição e define a classe do aluno (RN03).
   - A chave usa os 8 (ou 4) melhores do ranking entre os aprovados: 1º x 8º, 4º x 5º, 3º x 6º e 2º x 7º.
   - Só dá para encerrar o torneio depois de lançar o placar da final.
-- **Ranking por classe:** campeão 100, vice 60, semifinal 35, quartas 20, somados por classe e sexo.
+  - Ranking por classe: campeão 100, vice 60, semifinal 35, quartas 20, somados por classe e sexo.
 - **RNF06:** cada perfil só executa as próprias ações, e o servidor recusa as dos outros.

@@ -336,14 +336,16 @@ const ACOES = {
       aula.presencas[alunoId] = { ...(aula.presencas[alunoId] || {}), status };
       return db.alunos[alunoId].nome + ' marcado como ' + status + '.';
     },
-    avaliar(u, { alunoId, nivel, fundamentos, comentario }) {
+    avaliar(u, { alunoId, nivel, classe, fundamentos, comentario }) {
       const al = db.alunos[alunoId];
       exigir(al, 'Aluno não encontrado.');
       exigir(['Iniciante', 'Intermediário', 'Avançado'].includes(nivel), 'Nível inválido.');
+      // RN03: o professor define o nível e, para a prévia de torneios, a classe.
+      exigir(classe === undefined || CLASSES.includes(classe), 'Classe inválida.');
       for (const k of ['saque', 'forehand', 'backhand', 'voleio', 'movimentacao']) {
         exigir(Number.isInteger(fundamentos[k]) && fundamentos[k] >= 1 && fundamentos[k] <= 5, 'Notas de 1 a 5.');
       }
-      Object.assign(al, { nivel, fundamentos, comentario: comentario || '', avaliadoEm: new Date().toISOString() });
+      Object.assign(al, { nivel, classe: classe || al.classe, fundamentos, comentario: comentario || '', avaliadoEm: new Date().toISOString() });
       return 'Avaliação de ' + al.nome + ' salva.';
     },
     validar_placar(u, { partidaId, sets }) {
