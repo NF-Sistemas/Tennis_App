@@ -15,7 +15,7 @@ fs.writeFileSync(O+'dados.js',`// Versão de demonstração: faz no navegador o 
 (() => {
 'use strict';
 const HORA = 60 * 60 * 1000;
-const CHAVE = 'mp-demo-1';
+const CHAVE = 'mp-demo-2'; // muda quando o formato dos dados muda (v2: torneios e classes)
 const VALIDADE = 12 * HORA; // depois disso recomeça, para as datas da demonstração não ficarem velhas
 const USUARIOS = {
   professor: { id: 'p1', nome: 'Prof. Carlos', papel: 'professor' },
@@ -77,6 +77,6 @@ a=troca(a,'Protótipo local · FATEC Olímpia','Demonstração · FATEC Olímpia
 a=troca(a,'Abra outra janela e entre como','Neste mesmo navegador, abra outra janela e entre como');
 a=troca(a,'Abra o professor e o aluno em duas janelas lado a lado','Abra o professor e o aluno em duas janelas deste navegador');
 fs.writeFileSync(O+'app.js',a);
-fs.writeFileSync(O+'index.html',troca(lf(O+'index.html'),'  <script src="app.js','  <script src="dados.js?v=20261203"></script>\n  <script src="app.js'));
+fs.writeFileSync(O+'index.html',troca(lf(O+'index.html'),'  <script src="app.js','  <script src="dados.js?v=20261203t"></script>\n  <script src="app.js'));
 if(/data-senha=/.test(a))throw 'sobrou senha';
 console.log('site/ pronto');
