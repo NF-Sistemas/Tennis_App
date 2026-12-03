@@ -55,6 +55,7 @@ const ICONES = {
   sair: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="m10 16-4-4 4-4M6 12h10"/>',
   alerta: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>',
   convite: '<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4Z"/><path d="M14 8v8"/>',
+  reiniciar: '<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/>',
   coroa: '<path d="m4 8 4 4 4-7 4 7 4-4-2 10H6Z"/>'
 };
 
@@ -189,6 +190,21 @@ async function entrar(email, senha) {
   } catch (e) { aviso(e.message, true); }
 }
 
+// Volta os dados ao começo. A tela logada se atualiza na hora; as outras janelas, no próximo ciclo de 3s.
+async function reiniciar() {
+  try {
+    const res = await fetch('/api/reset', { method: 'POST' });
+    if (!res.ok) throw new Error();
+    if (ui.sid) {
+      const e = await api('estado');
+      ui.estado = e;
+      ui.ultimoJson = JSON.stringify({ ...e, agora: '' });
+      render();
+    }
+    aviso('Dados da demonstração reiniciados.');
+  } catch { aviso('Não foi possível reiniciar os dados.', true); }
+}
+
 function sair(chamarApi = true) {
   if (chamarApi && ui.sid) api('logout', {}).catch(() => {});
   ui.sid = null; ui.estado = null; ui.turmaSel = null;
@@ -316,7 +332,6 @@ function telaLogin() {
     '<div class="teste"><span class="muted">Usuários de teste</span>' +
     (QUADRO && QUADRO !== 'professor' ? '' : '<button type="button" class="btn sec pequeno" data-acao="login-teste" data-email="professor@matchpoint.app" data-senha="prof123">Entrar como professor (Carlos)</button>') +
     (QUADRO && QUADRO !== 'aluno' ? '' : '<button type="button" class="btn sec pequeno" data-acao="login-teste" data-email="aluno@matchpoint.app" data-senha="aluno123">Entrar como aluno (João)</button>') + '</div>' +
-    '<button type="button" class="link" data-acao="reset">Reiniciar dados da demonstração</button>' +
     '</div></div>';
 }
 
@@ -640,6 +655,7 @@ function telaPerfil() {
   const prof = u.papel === 'professor';
   return topo('Perfil') + '<main class="conteudo"><div class="perfil">' + avatar(u.id, u.nome.replace(/^Prof\.\s*/, ''), 'grande') + '<div><h2>' + esc(u.nome) + '</h2><p>' + (prof ? 'Professor' : 'Aluno · ' + esc(e.eu.nivel)) + '</p></div></div>' +
     secao(e.turmas.length === 1 ? 'Sua turma' : 'Suas turmas') + '<div class="card"><ul class="lista">' + (e.turmas.map((t) => '<li><span class="nome"><strong>' + esc(t.nome) + '</strong><span class="muted">' + t.membros.length + (t.membros.length === 1 ? ' aluno' : ' alunos') + '</span></span></li>').join('') || '<li class="vazio">Nenhuma turma.</li>') + '</ul></div>' +
+    secao('Demonstração') + '<div class="modos perfil-tema">' + cartaoReset() + '</div>' +
     secao('Aparência') + '<div class="modos perfil-tema">' + cartaoTema() + '</div>' +
     '<button type="button" class="btn perigo" data-acao="sair">Sair da conta</button></main>' + nav(prof ? NAV_PROF : NAV_ALUNO, '');
 }
@@ -649,6 +665,10 @@ const PASSOS = {
   professor: [['#/prof', 'Início e presenças'], ['#/prof/alunos', 'Alunos e convite'], ['#/prof/aulas', 'Criar aula'], ['#/prof/partidas', 'Partidas e disputas']],
   aluno: [['#/aluno', 'Início e presença'], ['#/aluno/agenda', 'Agenda'], ['#/aluno/desempenho', 'Desempenho'], ['#/aluno/ranking', 'Ranking e desafios'], ['#/aluno/registrar', 'Registrar resultado'], ['#/aluno/convite', 'Entrar em turma']]
 };
+function cartaoReset() {
+  return '<button type="button" class="modo" data-acao="reset"><span class="ic-modo">' + svg('reiniciar', 20) + '</span>' +
+    '<span><strong>Reiniciar demonstração</strong>Volta aulas, presenças, partidas e pontos ao começo.</span></button>';
+}
 function cartaoTema() {
   return '<button type="button" class="modo' + (temaEscuro() ? ' on' : '') + '" data-acao="tema" role="switch" aria-checked="' + temaEscuro() + '"><span class="chave" aria-hidden="true"></span>' +
     '<span><strong>Tema escuro</strong>Troca o verde da quadra pelo azul.</span></button>';
@@ -721,7 +741,7 @@ document.addEventListener('click', (ev) => {
   const d = el.dataset;
   switch (d.acao) {
     case 'login-teste': entrar(d.email, d.senha); break;
-    case 'reset': fetch('/api/reset', { method: 'POST' }).then(() => aviso('Dados da demonstração reiniciados.')); break;
+    case 'reset': reiniciar(); break;
     case 'sair': sair(); break;
     case 'tema': trocarTema(); break;
     case 'painel': mostrarPainel(!document.body.classList.contains('sem-painel')); break;

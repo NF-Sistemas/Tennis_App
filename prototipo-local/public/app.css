@@ -402,6 +402,7 @@ input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px var(--card) inset; -webk
 .chave::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--card); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: left .2s; }
 .modo.on .chave { background: var(--verde); }
 .modo.on .chave::after { left: 19px; }
+.ic-modo { flex: none; width: 40px; height: 24px; margin-top: 2px; display: grid; place-items: center; color: var(--verde); }
 .painel > :nth-last-child(2) { margin-bottom: 28px; }
 
 /* Setinha que esconde e mostra o painel lateral (só no computador) */
@@ -415,6 +416,13 @@ input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px var(--card) inset; -webk
   .sem-painel .recolher { left: 16px; }
   .sem-painel .recolher svg { transform: rotate(180deg); }
   .sem-painel .toast { left: 50%; }
+}
+
+/* Reiniciar a demonstração: canto superior direito, visível mesmo com o painel escondido (no celular fica no Perfil) */
+.reiniciar-canto { display: none; }
+@media (min-width: 900px) {
+  .reiniciar-canto { display: flex; align-items: center; gap: 8px; position: fixed; top: 24px; right: 24px; z-index: 5; height: 36px; padding: 0 16px 0 12px; border-radius: 18px; border: 1px solid var(--borda); background: var(--card); color: var(--verde); font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 8px rgba(20, 45, 31, .12); }
+  .reiniciar-canto:hover { border-color: var(--verde); }
 }
 
 /* ---------- Componentes do brandbook ---------- */

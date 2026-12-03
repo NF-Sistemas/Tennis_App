@@ -77,6 +77,6 @@ a=troca(a,'Protótipo local · FATEC Olímpia','Demonstração · FATEC Olímpia
 a=troca(a,'Abra outra janela e entre como','Neste mesmo navegador, abra outra janela e entre como');
 a=troca(a,'Abra o professor e o aluno em duas janelas lado a lado','Abra o professor e o aluno em duas janelas deste navegador');
 fs.writeFileSync(O+'app.js',a);
-fs.writeFileSync(O+'index.html',troca(lf(O+'index.html'),'  <script src="app.js','  <script src="dados.js?v=20261130b"></script>\n  <script src="app.js'));
+fs.writeFileSync(O+'index.html',troca(lf(O+'index.html'),'  <script src="app.js','  <script src="dados.js?v=20261203"></script>\n  <script src="app.js'));
 if(/data-senha=/.test(a))throw 'sobrou senha';
 console.log('site/ pronto');

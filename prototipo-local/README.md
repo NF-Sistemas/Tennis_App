@@ -38,7 +38,7 @@ A tela de login também tem botões para entrar direto com cada um.
 6. **Aluno → Início → Entrar em outra turma:** `XYZ789` (expirado, dá erro) e `INI456` (entra na Iniciante B).
 7. **Aluno → Ranking:** desafia um colega. Tentar desafiar alguém de outra turma é bloqueado.
 
-Para voltar ao começo, use "Reiniciar dados da demonstração" na tela de login.
+Para voltar ao começo, use "Reiniciar demonstração" no canto superior direito da página (no computador) ou no Perfil (no celular).
 
 ## Regras de negócio implementadas
 
