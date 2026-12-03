@@ -7,12 +7,13 @@
   <title>MatchPoint</title>
   <link rel="icon" href="icone-app.svg" type="image/svg+xml">
   <script>try { if (localStorage.getItem('mp-tema') === 'escuro') document.documentElement.dataset.tema = 'escuro'; } catch { /* sem storage */ }</script>
-  <link rel="stylesheet" href="app.css?v=20261130b">
+  <link rel="stylesheet" href="app.css?v=20261203">
 </head>
 <body>
   <div class="palco">
     <aside id="painel" class="painel" aria-label="Fluxo do protótipo"></aside>
     <button type="button" class="recolher" data-acao="painel" aria-expanded="true" aria-controls="painel" aria-label="Esconder painel lateral" title="Esconder painel"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+    <button type="button" class="reiniciar-canto" data-acao="reset" title="Volta aulas, presenças, partidas e pontos ao começo"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg>Reiniciar demonstração</button>
     <section class="area-aparelho">
       <div class="cab-palco">
         <div><span class="eyebrow">Protótipo funcional</span><h2 id="jornada">MatchPoint</h2></div>
@@ -26,7 +27,7 @@
     </section>
   </div>
   <div id="toast" class="toast" role="status" hidden></div>
-  <script src="dados.js?v=20261130b"></script>
-  <script src="app.js?v=20261130b"></script>
+  <script src="dados.js?v=20261203"></script>
+  <script src="app.js?v=20261203"></script>
 </body>
 </html>
